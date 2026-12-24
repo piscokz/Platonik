@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Platonik — Studio Companion, Fokus &amp; Live Lounge</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%232F6B57'/%3E%3Ctext x='32' y='44' text-anchor='middle' font-family='Georgia,serif' font-size='36' font-weight='600' fill='%23FFFFFF'%3EP%3C/text%3E%3C/svg%3E">
+  <meta name="description" content="Ruang fokus dan companion virtual interaktif full-stack dengan memori jangka panjang tersinkronisasi server, timer Pomodoro otoritatif, dan Live Lounge real-time.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div id="toast-region" class="toast-region" aria-live="polite"></div>
+
+  <!-- AUTH GATE -->
+  <section id="auth-gate" class="auth-gate" aria-label="Masuk ke Platonik">
+    <div class="auth-shell">
+      <div class="auth-intro">
+        <div class="brand-mark">
+          <span class="brand-glyph" aria-hidden="true">P</span>
+          <span class="brand-name">Platonik</span>
+        </div>
+        <h1>Teman fokus yang benar-benar mengingat perjalanan belajarmu.</h1>
+        <p class="auth-lead">
+          Pilih pendamping belajarmu—Sora, Kai, atau Hana—simpan catatan memori secara privat di server, jalankan sesi fokus tersinkronisasi, dan rayakan progres bersama komunitas secara langsung.
+        </p>
+
+        <div class="intro-companions" aria-label="Pratinjau Companion">
+          <figure class="intro-portrait">
+            <img src="/assets/companion-sora.png" alt="Potret Sora, Teman Fokus Tenang">
+            <figcaption>
+              <strong>Sora</strong>
+              <span>Fokus Tenang</span>
+            </figcaption>
+          </figure>
+          <figure class="intro-portrait">
+            <img src="/assets/companion-kai.png" alt="Potret Kai, Partner Diskusi Teknis">
+            <figcaption>
+              <strong>Kai</strong>
+              <span>Diskusi Teknis</span>
+            </figcaption>
+          </figure>
+          <figure class="intro-portrait">
+            <img src="/assets/companion-hana.png" alt="Potret Hana, Penyemangat Kreatif">
+            <figcaption>
+              <strong>Hana</strong>
+              <span>Ide Kreatif</span>
+            </figcaption>
+          </figure>
+        </div>
+
+        <dl class="capability-list">
+          <div>
+            <dt>Sesi &amp; Memori Server</dt>
+            <dd>Cookie HttpOnly &amp; isolasi database per pengguna.</dd>
+          </div>
+          <div>
+            <dt>Timer Otoritatif</dt>
+            <dd>Waktu fokus dihitung server dan tahan reload.</dd>
+          </div>
+          <div>
+            <dt>Live Lounge SSE</dt>
+            <dd>Milestone &amp; pesan semangat mengalir real-time.</dd>
+          </div>
+        </dl>
+      </div>
+
+      <div class="auth-panel">
+        <div class="auth-tabs" role="tablist" aria-label="Pilihan autentikasi">
+          <button id="tab-login" class="auth-tab is-active" type="button" role="tab" aria-selected="true">Masuk</button>
+          <button id="tab-register" class="auth-tab" type="button" role="tab" aria-selected="false">Daftar</button>
+        </div>
+
+        <form id="login-form" class="auth-form" autocomplete="on">
+          <div class="field">
+            <label for="login-username">Username</label>
+            <input id="login-username" name="username" type="text" placeholder="contoh: raka_dev" required autocomplete="username">
+          </div>
+          <div class="field">
+            <label for="login-password">Password</label>
+            <input id="login-password" name="password" type="password" placeholder="Minimal 6 karakter" required autocomplete="current-password">
+          </div>
+          <p id="login-error" class="form-error" hidden></p>
+          <button id="login-submit-btn" type="submit" class="btn btn-primary btn-block">Masuk ke Studio</button>
+        </form>
+
+        <form id="register-form" class="auth-form" autocomplete="on" hidden>
+          <div class="field">
+            <label for="register-display-name">Nama Tampilan</label>
+            <input id="register-display-name" name="displayName" type="text" placeholder="contoh: Raka" maxlength="40" required>
+          </div>
+          <div class="field">
+            <label for="register-username">Username</label>
+            <input id="register-username" name="username" type="text" placeholder="3–24 huruf/angka/underscore" pattern="[a-zA-Z0-9_]{3,24}" required autocomplete="username">
+          </div>
+          <div class="field">
+            <label for="register-password">Password</label>
+            <input id="register-password" name="password" type="password" placeholder="Minimal 6 karakter" minlength="6" required autocomplete="new-password">
+          </div>
+          <p id="register-error" class="form-error" hidden></p>
+          <button id="register-submit-btn" type="submit" class="btn btn-primary btn-block">Buat Akun Platonik</button>
+        </form>
+
+        <div class="auth-divider"><span>atau coba langsung</span></div>
+        <button id="guest-login-btn" type="button" class="btn btn-secondary btn-block">Masuk sebagai Tamu</button>
+        <p class="auth-footnote">Mode tamu tetap membuat sesi &amp; database privat persisten agar kamu bisa langsung mencoba seluruh fitur full-stack.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- MAIN APP SHELL -->
+  <div id="app-shell" class="app-shell" hidden>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand-mark brand-mark--compact">
+          <span class="brand-glyph" aria-hidden="true">P</span>
+          <span class="brand-name">Platonik</span>
+        </div>
+
+        <nav class="main-nav" aria-label="Navigasi utama">
+          <button id="nav-studio" class="nav-link is-active" type="button" data-view="studio">Companion &amp; Fokus</button>
+          <button id="nav-memory" class="nav-link" type="button" data-view="memory">
+            Memori <span id="nav-memory-count" class="nav-count">0</span>
+          </button>
+          <button id="nav-lounge" class="nav-link" type="button" data-view="lounge">Live Lounge</button>
+        </nav>
+
+        <div class="topbar-actions">
+          <span id="online-status-label" class="online-status" title="Pengguna terhubung ke stream SSE">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span id="topbar-online-count">0</span> online
+          </span>
+          <span id="user-display-label" class="user-label">Tamu</span>
+          <button id="logout-btn" type="button" class="btn btn-ghost">Keluar</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <!-- VIEW 1: COMPANION & FOCUS -->
+      <section id="view-studio" class="view-section studio-grid" aria-label="Studio Companion dan Sesi Fokus">
+        <!-- Companion Column -->
+        <article class="panel companion-panel">
+          <header class="companion-header">
+            <div class="companion-identity">
+              <img id="companion-avatar" class="companion-avatar" src="/assets/companion-sora.png" alt="Potret Sora">
+              <div class="companion-meta">
+                <div class="companion-title-row">
+                  <h2 id="companion-name">Sora</h2>
+                  <span id="companion-mood" class="mood-tag">Tenang &amp; Siap</span>
+                </div>
+                <p id="companion-role" class="companion-role">Teman Fokus Tenang</p>
+                <div class="bond-row">
+                  <span id="bond-level-label" class="mono-stat">Bond Lv. 1</span>
+                  <div class="bond-track" role="progressbar" aria-valuemin="0" aria-valuemax="50" aria-valuenow="10" id="bond-progress-bar">
+                    <div id="bond-progress-fill" class="bond-fill" style="width: 20%"></div>
+                  </div>
+                  <span id="bond-xp-label" class="mono-stat">10/50 XP</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="persona-switcher" role="group" aria-label="Pilih companion">
+              <button id="persona-btn-sora" type="button" class="persona-chip is-active" data-persona="sora">Sora</button>
+              <button id="persona-btn-kai" type="button" class="persona-chip" data-persona="kai">Kai</button>
+              <button id="persona-btn-hana" type="button" class="persona-chip" data-persona="hana">Hana</button>
+            </div>
+          </header>
+
+          <div id="chat-messages" class="chat-messages" aria-live="polite" aria-label="Riwayat percakapan"></div>
+
+          <div class="prompt-suggestions" aria-label="Saran pesan cepat">
+            <button type="button" class="suggestion-chip" data-prompt="Halo! Hari ini aku mau mulai fokus menyelesaikan tugas penting.">Sapa &amp; mulai</button>
+            <button type="button" class="suggestion-chip" data-prompt="Panggil aku Raka dan aku lagi belajar membuat web full-stack.">Simpan memori</button>
+            <button type="button" class="suggestion-chip" data-prompt="Aku agak bingung mulai dari mana, ada saran langkah kecil?">Minta saran</button>
+          </div>
+
+          <form id="chat-form" class="chat-form">
+            <label for="chat-input" class="sr-only">Tulis pesan ke companion</label>
+            <input id="chat-input" type="text" placeholder="Ceritakan targetmu, atau katakan 'aku suka...' untuk disimpan di memori" maxlength="800" required>
+            <button id="chat-send-btn" type="submit" class="btn btn-primary">Kirim</button>
+          </form>
+          <footer class="engine-note">
+            <span>Engine balasan: <strong id="engine-label">local-persona</strong></span>
+            <span>Tersimpan di SQLite server</span>
+          </footer>
+        </article>
+
+        <!-- Focus Column -->
+        <aside class="panel focus-panel" aria-label="Sesi Fokus Tersinkronisasi Server">
+          <div class="panel-heading">
+            <h2>Sesi Fokus</h2>
+            <span id="focus-state-tag" class="state-tag">Siap</span>
+          </div>
+          <p class="panel-sub">Waktu dihitung dari server sehingga tetap akurat meski halaman dimuat ulang.</p>
+
+          <div class="timer-display">
+            <time id="focus-clock" class="focus-clock">25:00</time>
+            <p id="focus-active-goal" class="focus-active-goal">Belum ada target aktif</p>
+          </div>
+
+          <form id="focus-start-form" class="focus-form">
+            <div class="field">
+              <label for="focus-goal-input">Target Sesi</label>
+              <input id="focus-goal-input" type="text" placeholder="contoh: Selesaikan modul API login" maxlength="140" required>
+            </div>
+
+            <div class="preset-group" role="group" aria-label="Pilih durasi">
+              <button id="preset-1" type="button" class="preset-btn" data-minutes="1">1m Demo</button>
+              <button id="preset-15" type="button" class="preset-btn" data-minutes="15">15m</button>
+              <button id="preset-25" type="button" class="preset-btn is-active" data-minutes="25">25m</button>
+              <button id="preset-45" type="button" class="preset-btn" data-minutes="45">45m</button>
+            </div>
+
+            <button id="focus-start-btn" type="submit" class="btn btn-accent btn-block">Mulai Sesi Fokus</button>
+          </form>
+
+          <div id="focus-active-actions" class="focus-active-actions" hidden>
+            <button id="focus-complete-btn" type="button" class="btn btn-primary btn-block">Selesai &amp; Klaim +12 XP</button>
+            <button id="focus-cancel-btn" type="button" class="btn btn-ghost btn-block">Batalkan Sesi</button>
+          </div>
+
+          <div class="stats-pair">
+            <div class="stat-item">
+              <span class="stat-label">Sesi Selesai</span>
+              <strong id="focus-completed-count" class="stat-value">0</strong>
+            </div>
+            <div class="stat-item">
+              <span class="stat-label">Total Menit</span>
+              <strong id="focus-total-minutes" class="stat-value">0</strong>
+            </div>
+          </div>
+
+          <div class="recent-focus">
+            <h3>Riwayat Selesai</h3>
+            <ul id="recent-focus-list" class="recent-list">
+              <li class="empty-item">Belum ada sesi yang selesai.</li>
+            </ul>
+          </div>
+        </aside>
+      </section>
+
+      <!-- VIEW 2: MEMORY -->
+      <section id="view-memory" class="view-section" aria-label="Catatan Memori Companion" hidden>
+        <div class="section-header">
+          <div>
+            <h2>Memori Companion</h2>
+            <p class="panel-sub">Fakta yang otomatis diekstrak dari obrolan atau kamu tambahkan sendiri. Disimpan privat per akun.</p>
+          </div>
+        </div>
+
+        <form id="memory-form" class="panel memory-form">
+          <div class="field memory-cat-field">
+            <label for="memory-category">Kategori</label>
+            <select id="memory-category">
+              <option value="catatan">Catatan</option>
+              <option value="profil">Profil</option>
+              <option value="preferensi">Preferensi</option>
+              <option value="belajar">Belajar</option>
+              <option value="target">Target</option>
+              <option value="proyek">Proyek</option>
+            </select>
+          </div>
+          <div class="field memory-fact-field">
+            <label for="memory-fact-input">Fakta Baru</label>
+            <input id="memory-fact-input" type="text" placeholder="contoh: Suka suasana belajar pagi dengan teh hijau" maxlength="200" required>
+          </div>
+          <button id="memory-add-btn" type="submit" class="btn btn-primary memory-submit-btn">Simpan Memori</button>
+        </form>
+
+        <div id="memory-list" class="memory-grid"></div>
+      </section>
+
+      <!-- VIEW 3: LIVE LOUNGE -->
+      <section id="view-lounge" class="view-section" aria-label="Live Focus Lounge" hidden>
+        <div class="section-header">
+          <div>
+            <h2>Live Focus Lounge</h2>
+            <p class="panel-sub">Papan aktivitas komunitas real-time berbasis Server-Sent Events (SSE). Setiap sesi fokus selesai langsung disiarkan di sini.</p>
+          </div>
+          <div class="lounge-presence-box">
+            <span class="status-dot" aria-hidden="true"></span>
+            <strong id="lounge-online-count">0</strong> pengguna terhubung
+          </div>
+        </div>
+
+        <form id="cheer-form" class="panel cheer-form">
+          <label for="cheer-input" class="sr-only">Tulis pesan semangat untuk lounge</label>
+          <input id="cheer-input" type="text" placeholder="Kirim pesan semangat singkat untuk teman-teman di lounge..." maxlength="200" required>
+          <button id="cheer-send-btn" type="submit" class="btn btn-accent">Kirim Semangat</button>
+        </form>
+
+        <ul id="lounge-feed" class="lounge-feed"></ul>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
