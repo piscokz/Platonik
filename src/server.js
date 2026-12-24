@@ -3,10 +3,16 @@ import { createApp } from './app.js';
 const port = Number(process.env.PORT || 3000);
 const dbPath = process.env.DB_PATH || './data/platonik.db';
 
-const app = createApp({ dbPath, port });
+const app = await createApp({
+  dbPath,
+  databaseUrl: process.env.DATABASE_URL,
+  port
+});
 
 const listeningPort = await app.start();
-console.log(`Platonik server listening at http://localhost:${listeningPort}`);
+console.log(
+  `Platonik server listening at http://localhost:${listeningPort} (db: ${app.db.dialect})`
+);
 
 let shuttingDown = false;
 async function shutdown(signal) {

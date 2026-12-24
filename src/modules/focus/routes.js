@@ -22,13 +22,12 @@ function formatFocusSession(row, serverNowMs = Date.now()) {
   };
 }
 
-function getFocusStats(db, userId) {
-  const row = db
-    .prepare(
-      `SELECT COUNT(*) AS completed_count, COALESCE(SUM(duration_sec), 0) AS total_sec
-       FROM focus_sessions WHERE user_id = ? AND status = 'completed'`
-    )
-    .get(userId);
+async function getFocusStats(db, userId) {
+  const row = await db.get(
+    `SELECT COUNT(*) AS completed_count, COALESCE(SUM(duration_sec), 0) AS total_sec
+     FROM focus_sessions WHERE user_id = ? AND status = 'completed'`,
+    [userId]
+  );
 
   return {
     completedCount: Number(row?.completed_count || 0),
@@ -41,7 +40,7 @@ export async function handleFocusRoutes({ req, res, pathname, db, hub }) {
     return false;
   }
 
-  const user = getSessionUser(db, req);
+  const user = await getSessionUser(db, req);
   if (!user) {
     sendError(res, 401, 'Silakan masuk terlebih dahulu.');
     return true;
@@ -49,27 +48,25 @@ export async function handleFocusRoutes({ req, res, pathname, db, hub }) {
 
   if (req.method === 'GET' && pathname === '/api/focus/state') {
     const serverNowMs = Date.now();
-    const activeRow = db
-      .prepare(
-        `SELECT id, goal, duration_sec, status, started_at, ends_at, completed_at
-         FROM focus_sessions WHERE user_id = ? AND status = 'active'
-         ORDER BY started_at DESC LIMIT 1`
-      )
-      .get(user.id);
+    const activeRow = await db.get(
+      `SELECT id, goal, duration_sec, status, started_at, ends_at, completed_at
+       FROM focus_sessions WHERE user_id = ? AND status = 'active'
+       ORDER BY started_at DESC LIMIT 1`,
+      [user.id]
+    );
 
-    const recentRows = db
-      .prepare(
-        `SELECT id, goal, duration_sec, status, started_at, ends_at, completed_at
-         FROM focus_sessions WHERE user_id = ? AND status = 'completed'
-         ORDER BY completed_at DESC LIMIT 8`
-      )
-      .all(user.id);
+    const recentRows = await db.all(
+      `SELECT id, goal, duration_sec, status, started_at, ends_at, completed_at
+       FROM focus_sessions WHERE user_id = ? AND status = 'completed'
+       ORDER BY completed_at DESC LIMIT 8`,
+      [user.id]
+    );
 
     sendJson(res, 200, {
       serverNow: new Date(serverNowMs).toISOString(),
       activeSession: activeRow ? formatFocusSession(activeRow, serverNowMs) : null,
       recentSessions: recentRows.map((row) => formatFocusSession(row, serverNowMs)),
-      stats: getFocusStats(db, user.id)
+      stats: await getFocusStats(db, user.id)
     });
     return true;
   }
@@ -92,11 +89,10 @@ export async function handleFocusRoutes({ req, res, pathname, db, hub }) {
       return true;
     }
 
-    const existing = db
-      .prepare(
-        `SELECT id FROM focus_sessions WHERE user_id = ? AND status = 'active' LIMIT 1`
-      )
-      .get(user.id);
+    const existing = await db.get(
+      `SELECT id FROM focus_sessions WHERE user_id = ? AND status = 'active' LIMIT 1`,
+      [user.id]
+    );
 
     if (existing) {
       sendError(res, 409, 'Masih ada sesi fokus aktif. Selesaikan atau batalkan dulu.');
@@ -109,28 +105,28 @@ export async function handleFocusRoutes({ req, res, pathname, db, hub }) {
     const startedAt = new Date(startedMs).toISOString();
     const endsAt = new Date(startedMs + durationSec * 1000).toISOString();
 
-    db.prepare(
+    await db.run(
       `INSERT INTO focus_sessions (id, user_id, goal, duration_sec, status, started_at, ends_at, completed_at)
-       VALUES (?, ?, ?, ?, 'active', ?, ?, NULL)`
-    ).run(id, user.id, goal, durationSec, startedAt, endsAt);
+       VALUES (?, ?, ?, ?, 'active', ?, ?, NULL)`,
+      [id, user.id, goal, durationSec, startedAt, endsAt]
+    );
 
-    db.prepare(
-      `UPDATE user_companions SET current_mood = 'focused', updated_at = ? WHERE user_id = ?`
-    ).run(startedAt, user.id);
+    await db.run(
+      `UPDATE user_companions SET current_mood = 'focused', updated_at = ? WHERE user_id = ?`,
+      [startedAt, user.id]
+    );
 
-    const created = db
-      .prepare(
-        `SELECT id, goal, duration_sec, status, started_at, ends_at, completed_at
-         FROM focus_sessions WHERE id = ?`
-      )
-      .get(id);
+    const created = await db.get(
+      `SELECT id, goal, duration_sec, status, started_at, ends_at, completed_at
+       FROM focus_sessions WHERE id = ?`,
+      [id]
+    );
 
-    const companionRow = db
-      .prepare(
-        `SELECT user_id, active_persona, affinity_score, bond_level, current_mood, updated_at
-         FROM user_companions WHERE user_id = ?`
-      )
-      .get(user.id);
+    const companionRow = await db.get(
+      `SELECT user_id, active_persona, affinity_score, bond_level, current_mood, updated_at
+       FROM user_companions WHERE user_id = ?`,
+      [user.id]
+    );
 
     sendJson(res, 201, {
       serverNow: startedAt,
@@ -145,19 +141,17 @@ export async function handleFocusRoutes({ req, res, pathname, db, hub }) {
     const sessionId = String(body.sessionId || '').trim();
 
     const row = sessionId
-      ? db
-          .prepare(
-            `SELECT id, user_id, goal, duration_sec, status, started_at, ends_at
-             FROM focus_sessions WHERE id = ? AND user_id = ?`
-          )
-          .get(sessionId, user.id)
-      : db
-          .prepare(
-            `SELECT id, user_id, goal, duration_sec, status, started_at, ends_at
-             FROM focus_sessions WHERE user_id = ? AND status = 'active'
-             ORDER BY started_at DESC LIMIT 1`
-          )
-          .get(user.id);
+      ? await db.get(
+          `SELECT id, user_id, goal, duration_sec, status, started_at, ends_at
+           FROM focus_sessions WHERE id = ? AND user_id = ?`,
+          [sessionId, user.id]
+        )
+      : await db.get(
+          `SELECT id, user_id, goal, duration_sec, status, started_at, ends_at
+           FROM focus_sessions WHERE user_id = ? AND status = 'active'
+           ORDER BY started_at DESC LIMIT 1`,
+          [user.id]
+        );
 
     if (!row) {
       sendError(res, 404, 'Sesi fokus aktif tidak ditemukan.');
@@ -169,59 +163,58 @@ export async function handleFocusRoutes({ req, res, pathname, db, hub }) {
     }
 
     const now = new Date().toISOString();
-    db.prepare(
-      `UPDATE focus_sessions SET status = 'completed', completed_at = ? WHERE id = ? AND user_id = ?`
-    ).run(now, row.id, user.id);
+    await db.run(
+      `UPDATE focus_sessions SET status = 'completed', completed_at = ? WHERE id = ? AND user_id = ?`,
+      [now, row.id, user.id]
+    );
 
-    let companionRow = db
-      .prepare(
-        `SELECT user_id, active_persona, affinity_score, bond_level, current_mood, updated_at
-         FROM user_companions WHERE user_id = ?`
-      )
-      .get(user.id);
+    let companionRow = await db.get(
+      `SELECT user_id, active_persona, affinity_score, bond_level, current_mood, updated_at
+       FROM user_companions WHERE user_id = ?`,
+      [user.id]
+    );
 
     if (!companionRow) {
-      db.prepare(
+      await db.run(
         `INSERT INTO user_companions (user_id, active_persona, affinity_score, bond_level, current_mood, updated_at)
-         VALUES (?, 'sora', 10, 1, 'calm', ?)`
-      ).run(user.id, now);
-      companionRow = db
-        .prepare(
-          `SELECT user_id, active_persona, affinity_score, bond_level, current_mood, updated_at
-           FROM user_companions WHERE user_id = ?`
-        )
-        .get(user.id);
+         VALUES (?, 'sora', 10, 1, 'calm', ?)`,
+        [user.id, now]
+      );
+      companionRow = await db.get(
+        `SELECT user_id, active_persona, affinity_score, bond_level, current_mood, updated_at
+         FROM user_companions WHERE user_id = ?`,
+        [user.id]
+      );
     }
 
     const durationMin = Math.round(Number(row.duration_sec) / 60);
     const nextAffinity = Number(companionRow.affinity_score || 0) + 12;
     const nextBondLevel = Math.floor(nextAffinity / 50) + 1;
 
-    db.prepare(
+    await db.run(
       `UPDATE user_companions
        SET affinity_score = ?, bond_level = ?, current_mood = 'cheering', updated_at = ?
-       WHERE user_id = ?`
-    ).run(nextAffinity, nextBondLevel, now, user.id);
+       WHERE user_id = ?`,
+      [nextAffinity, nextBondLevel, now, user.id]
+    );
 
     const persona = getPersona(companionRow.active_persona);
     const celebrationText = `Kerja bagus, ${user.displayName}! Sesi fokus ${durationMin} menit untuk "${row.goal}" selesai. (+12 Bond XP)`;
-    const msgRes = db
-      .prepare(
-        `INSERT INTO messages (user_id, persona, role, content, emotion, created_at)
-         VALUES (?, ?, 'assistant', ?, 'cheering', ?)`
-      )
-      .run(user.id, persona.id, celebrationText, now);
+    const msgId = await db.insertReturningId(
+      `INSERT INTO messages (user_id, persona, role, content, emotion, created_at)
+       VALUES (?, ?, 'assistant', ?, 'cheering', ?)`,
+      [user.id, persona.id, celebrationText, now]
+    );
 
     const milestoneText = `Menyelesaikan sesi fokus ${durationMin}m: ${row.goal}`;
-    const eventRes = db
-      .prepare(
-        `INSERT INTO lounge_events (user_id, author_name, event_type, message, cheers_count, created_at)
-         VALUES (?, ?, 'milestone', ?, 0, ?)`
-      )
-      .run(user.id, user.displayName, milestoneText, now);
+    const eventId = await db.insertReturningId(
+      `INSERT INTO lounge_events (user_id, author_name, event_type, message, cheers_count, created_at)
+       VALUES (?, ?, 'milestone', ?, 0, ?)`,
+      [user.id, user.displayName, milestoneText, now]
+    );
 
     const loungeEvent = {
-      id: Number(eventRes.lastInsertRowid),
+      id: eventId,
       authorName: user.displayName,
       eventType: 'milestone',
       message: milestoneText,
@@ -230,26 +223,24 @@ export async function handleFocusRoutes({ req, res, pathname, db, hub }) {
     };
     hub.broadcast('milestone', loungeEvent);
 
-    const updatedCompanion = db
-      .prepare(
-        `SELECT user_id, active_persona, affinity_score, bond_level, current_mood, updated_at
-         FROM user_companions WHERE user_id = ?`
-      )
-      .get(user.id);
+    const updatedCompanion = await db.get(
+      `SELECT user_id, active_persona, affinity_score, bond_level, current_mood, updated_at
+       FROM user_companions WHERE user_id = ?`,
+      [user.id]
+    );
 
-    const completedSession = db
-      .prepare(
-        `SELECT id, goal, duration_sec, status, started_at, ends_at, completed_at
-         FROM focus_sessions WHERE id = ?`
-      )
-      .get(row.id);
+    const completedSession = await db.get(
+      `SELECT id, goal, duration_sec, status, started_at, ends_at, completed_at
+       FROM focus_sessions WHERE id = ?`,
+      [row.id]
+    );
 
     sendJson(res, 200, {
       session: formatFocusSession(completedSession),
-      stats: getFocusStats(db, user.id),
+      stats: await getFocusStats(db, user.id),
       companion: formatCompanion(updatedCompanion),
       assistantMessage: {
-        id: Number(msgRes.lastInsertRowid),
+        id: msgId,
         persona: persona.id,
         role: 'assistant',
         content: celebrationText,
@@ -267,18 +258,16 @@ export async function handleFocusRoutes({ req, res, pathname, db, hub }) {
     const sessionId = String(body.sessionId || '').trim();
 
     const result = sessionId
-      ? db
-          .prepare(
-            `UPDATE focus_sessions SET status = 'cancelled'
-             WHERE id = ? AND user_id = ? AND status = 'active'`
-          )
-          .run(sessionId, user.id)
-      : db
-          .prepare(
-            `UPDATE focus_sessions SET status = 'cancelled'
-             WHERE user_id = ? AND status = 'active'`
-          )
-          .run(user.id);
+      ? await db.run(
+          `UPDATE focus_sessions SET status = 'cancelled'
+           WHERE id = ? AND user_id = ? AND status = 'active'`,
+          [sessionId, user.id]
+        )
+      : await db.run(
+          `UPDATE focus_sessions SET status = 'cancelled'
+           WHERE user_id = ? AND status = 'active'`,
+          [user.id]
+        );
 
     if (Number(result.changes) === 0) {
       sendError(res, 404, 'Tidak ada sesi fokus aktif untuk dibatalkan.');
@@ -286,16 +275,16 @@ export async function handleFocusRoutes({ req, res, pathname, db, hub }) {
     }
 
     const now = new Date().toISOString();
-    db.prepare(
-      `UPDATE user_companions SET current_mood = 'calm', updated_at = ? WHERE user_id = ?`
-    ).run(now, user.id);
+    await db.run(
+      `UPDATE user_companions SET current_mood = 'calm', updated_at = ? WHERE user_id = ?`,
+      [now, user.id]
+    );
 
-    const updatedCompanion = db
-      .prepare(
-        `SELECT user_id, active_persona, affinity_score, bond_level, current_mood, updated_at
-         FROM user_companions WHERE user_id = ?`
-      )
-      .get(user.id);
+    const updatedCompanion = await db.get(
+      `SELECT user_id, active_persona, affinity_score, bond_level, current_mood, updated_at
+       FROM user_companions WHERE user_id = ?`,
+      [user.id]
+    );
 
     sendJson(res, 200, {
       ok: true,

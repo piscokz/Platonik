@@ -25,26 +25,25 @@ export function formatCompanion(row) {
   };
 }
 
-function getOrCreateCompanion(db, userId) {
-  let row = db
-    .prepare(
-      `SELECT user_id, active_persona, affinity_score, bond_level, current_mood, updated_at
-       FROM user_companions WHERE user_id = ?`
-    )
-    .get(userId);
+async function getOrCreateCompanion(db, userId) {
+  let row = await db.get(
+    `SELECT user_id, active_persona, affinity_score, bond_level, current_mood, updated_at
+     FROM user_companions WHERE user_id = ?`,
+    [userId]
+  );
 
   if (!row) {
     const now = new Date().toISOString();
-    db.prepare(
+    await db.run(
       `INSERT INTO user_companions (user_id, active_persona, affinity_score, bond_level, current_mood, updated_at)
-       VALUES (?, 'sora', 10, 1, 'calm', ?)`
-    ).run(userId, now);
-    row = db
-      .prepare(
-        `SELECT user_id, active_persona, affinity_score, bond_level, current_mood, updated_at
-         FROM user_companions WHERE user_id = ?`
-      )
-      .get(userId);
+       VALUES (?, 'sora', 10, 1, 'calm', ?)`,
+      [userId, now]
+    );
+    row = await db.get(
+      `SELECT user_id, active_persona, affinity_score, bond_level, current_mood, updated_at
+       FROM user_companions WHERE user_id = ?`,
+      [userId]
+    );
   }
   return row;
 }
@@ -90,29 +89,29 @@ export async function handleCompanionRoutes({ req, res, pathname, db }) {
     return false;
   }
 
-  const user = getSessionUser(db, req);
+  const user = await getSessionUser(db, req);
   if (!user) {
     sendError(res, 401, 'Silakan masuk terlebih dahulu.');
     return true;
   }
 
   if (req.method === 'GET' && pathname === '/api/companion/state') {
-    const companionRow = getOrCreateCompanion(db, user.id);
-    const messages = db
-      .prepare(
+    const companionRow = await getOrCreateCompanion(db, user.id);
+    const messages = (
+      await db.all(
         `SELECT id, persona, role, content, emotion, created_at
-         FROM messages WHERE user_id = ? ORDER BY id ASC LIMIT 120`
+         FROM messages WHERE user_id = ? ORDER BY id ASC LIMIT 120`,
+        [user.id]
       )
-      .all(user.id)
-      .map(formatMessage);
+    ).map(formatMessage);
 
-    const memories = db
-      .prepare(
+    const memories = (
+      await db.all(
         `SELECT id, category, fact, source, created_at
-         FROM memories WHERE user_id = ? ORDER BY id DESC`
+         FROM memories WHERE user_id = ? ORDER BY id DESC`,
+        [user.id]
       )
-      .all(user.id)
-      .map(formatMemory);
+    ).map(formatMemory);
 
     sendJson(res, 200, {
       companion: formatCompanion(companionRow),
@@ -133,13 +132,14 @@ export async function handleCompanionRoutes({ req, res, pathname, db }) {
     }
 
     const now = new Date().toISOString();
-    getOrCreateCompanion(db, user.id);
-    db.prepare(
+    await getOrCreateCompanion(db, user.id);
+    await db.run(
       `UPDATE user_companions SET active_persona = ?, current_mood = 'calm', updated_at = ?
-       WHERE user_id = ?`
-    ).run(personaId, now, user.id);
+       WHERE user_id = ?`,
+      [personaId, now, user.id]
+    );
 
-    const updated = getOrCreateCompanion(db, user.id);
+    const updated = await getOrCreateCompanion(db, user.id);
     sendJson(res, 200, { companion: formatCompanion(updated) });
     return true;
   }
@@ -156,35 +156,33 @@ export async function handleCompanionRoutes({ req, res, pathname, db }) {
       return true;
     }
 
-    const companionRow = getOrCreateCompanion(db, user.id);
+    const companionRow = await getOrCreateCompanion(db, user.id);
     const personaId = companionRow.active_persona;
     const now = new Date().toISOString();
 
-    const userMsgRes = db
-      .prepare(
-        `INSERT INTO messages (user_id, persona, role, content, emotion, created_at)
-         VALUES (?, ?, 'user', ?, NULL, ?)`
-      )
-      .run(user.id, personaId, message, now);
+    const userMsgId = await db.insertReturningId(
+      `INSERT INTO messages (user_id, persona, role, content, emotion, created_at)
+       VALUES (?, ?, 'user', ?, NULL, ?)`,
+      [user.id, personaId, message, now]
+    );
 
-    const existingMemories = db
-      .prepare(
-        `SELECT id, category, fact, source, created_at
-         FROM memories WHERE user_id = ? ORDER BY id DESC`
-      )
-      .all(user.id);
+    const existingMemories = await db.all(
+      `SELECT id, category, fact, source, created_at
+       FROM memories WHERE user_id = ? ORDER BY id DESC`,
+      [user.id]
+    );
 
     const candidates = extractMemoryCandidates(message, existingMemories);
     const newMemories = [];
-    const insertMem = db.prepare(
-      `INSERT INTO memories (user_id, category, fact, source, created_at)
-       VALUES (?, ?, ?, 'auto', ?)`
-    );
 
     for (const candidate of candidates) {
-      const memRes = insertMem.run(user.id, candidate.category, candidate.fact, now);
+      const memId = await db.insertReturningId(
+        `INSERT INTO memories (user_id, category, fact, source, created_at)
+         VALUES (?, ?, ?, 'auto', ?)`,
+        [user.id, candidate.category, candidate.fact, now]
+      );
       newMemories.push({
-        id: Number(memRes.lastInsertRowid),
+        id: memId,
         category: candidate.category,
         fact: candidate.fact,
         source: 'auto',
@@ -194,20 +192,19 @@ export async function handleCompanionRoutes({ req, res, pathname, db }) {
 
     const allMemories = [...newMemories, ...existingMemories.map(formatMemory)];
 
-    const activeFocus = db
-      .prepare(
-        `SELECT id, goal, duration_sec, ends_at
-         FROM focus_sessions WHERE user_id = ? AND status = 'active'
-         ORDER BY started_at DESC LIMIT 1`
-      )
-      .get(user.id);
+    const activeFocus = await db.get(
+      `SELECT id, goal, duration_sec, ends_at
+       FROM focus_sessions WHERE user_id = ? AND status = 'active'
+       ORDER BY started_at DESC LIMIT 1`,
+      [user.id]
+    );
 
-    const recentHistory = db
-      .prepare(
-        `SELECT role, content FROM messages WHERE user_id = ? ORDER BY id DESC LIMIT 8`
+    const recentHistory = (
+      await db.all(
+        `SELECT role, content FROM messages WHERE user_id = ? ORDER BY id DESC LIMIT 8`,
+        [user.id]
       )
-      .all(user.id)
-      .reverse();
+    ).reverse();
 
     const generated = await generateCompanionReply({
       personaId,
@@ -220,27 +217,27 @@ export async function handleCompanionRoutes({ req, res, pathname, db }) {
     });
 
     const replyTime = new Date().toISOString();
-    const assistantMsgRes = db
-      .prepare(
-        `INSERT INTO messages (user_id, persona, role, content, emotion, created_at)
-         VALUES (?, ?, 'assistant', ?, ?, ?)`
-      )
-      .run(user.id, personaId, generated.reply, generated.emotion, replyTime);
+    const assistantMsgId = await db.insertReturningId(
+      `INSERT INTO messages (user_id, persona, role, content, emotion, created_at)
+       VALUES (?, ?, 'assistant', ?, ?, ?)`,
+      [user.id, personaId, generated.reply, generated.emotion, replyTime]
+    );
 
     const nextAffinity = Number(companionRow.affinity_score || 0) + 3;
     const nextBondLevel = Math.floor(nextAffinity / 50) + 1;
 
-    db.prepare(
+    await db.run(
       `UPDATE user_companions
        SET affinity_score = ?, bond_level = ?, current_mood = ?, updated_at = ?
-       WHERE user_id = ?`
-    ).run(nextAffinity, nextBondLevel, generated.emotion, replyTime, user.id);
+       WHERE user_id = ?`,
+      [nextAffinity, nextBondLevel, generated.emotion, replyTime, user.id]
+    );
 
-    const updatedCompanion = getOrCreateCompanion(db, user.id);
+    const updatedCompanion = await getOrCreateCompanion(db, user.id);
 
     sendJson(res, 200, {
       userMessage: {
-        id: Number(userMsgRes.lastInsertRowid),
+        id: userMsgId,
         persona: personaId,
         role: 'user',
         content: message,
@@ -248,7 +245,7 @@ export async function handleCompanionRoutes({ req, res, pathname, db }) {
         createdAt: now
       },
       assistantMessage: {
-        id: Number(assistantMsgRes.lastInsertRowid),
+        id: assistantMsgId,
         persona: personaId,
         role: 'assistant',
         content: generated.reply,
@@ -263,13 +260,13 @@ export async function handleCompanionRoutes({ req, res, pathname, db }) {
   }
 
   if (req.method === 'GET' && pathname === '/api/companion/memories') {
-    const memories = db
-      .prepare(
+    const memories = (
+      await db.all(
         `SELECT id, category, fact, source, created_at
-         FROM memories WHERE user_id = ? ORDER BY id DESC`
+         FROM memories WHERE user_id = ? ORDER BY id DESC`,
+        [user.id]
       )
-      .all(user.id)
-      .map(formatMemory);
+    ).map(formatMemory);
 
     sendJson(res, 200, { memories });
     return true;
@@ -292,16 +289,15 @@ export async function handleCompanionRoutes({ req, res, pathname, db }) {
     }
 
     const now = new Date().toISOString();
-    const result = db
-      .prepare(
-        `INSERT INTO memories (user_id, category, fact, source, created_at)
-         VALUES (?, ?, ?, 'manual', ?)`
-      )
-      .run(user.id, category, fact, now);
+    const memId = await db.insertReturningId(
+      `INSERT INTO memories (user_id, category, fact, source, created_at)
+       VALUES (?, ?, ?, 'manual', ?)`,
+      [user.id, category, fact, now]
+    );
 
     sendJson(res, 201, {
       memory: {
-        id: Number(result.lastInsertRowid),
+        id: memId,
         category,
         fact,
         source: 'manual',
@@ -314,9 +310,10 @@ export async function handleCompanionRoutes({ req, res, pathname, db }) {
   const deleteMatch = pathname.match(/^\/api\/companion\/memories\/(\d+)$/);
   if (req.method === 'DELETE' && deleteMatch) {
     const memoryId = Number(deleteMatch[1]);
-    const result = db
-      .prepare('DELETE FROM memories WHERE id = ? AND user_id = ?')
-      .run(memoryId, user.id);
+    const result = await db.run(
+      'DELETE FROM memories WHERE id = ? AND user_id = ?',
+      [memoryId, user.id]
+    );
 
     if (Number(result.changes) === 0) {
       sendError(res, 404, 'Memori tidak ditemukan.');

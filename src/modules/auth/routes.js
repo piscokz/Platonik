@@ -11,22 +11,24 @@ import {
 } from '../../lib/auth.js';
 import { PERSONAS } from '../companion/personas.js';
 
-function provisionUserCompanion(db, userId) {
+async function provisionUserCompanion(db, userId) {
   const now = new Date().toISOString();
-  db.prepare(
+  await db.run(
     `INSERT INTO user_companions (user_id, active_persona, affinity_score, bond_level, current_mood, updated_at)
-     VALUES (?, 'sora', 10, 1, 'calm', ?)`
-  ).run(userId, now);
+     VALUES (?, 'sora', 10, 1, 'calm', ?)`,
+    [userId, now]
+  );
 
-  db.prepare(
+  await db.run(
     `INSERT INTO messages (user_id, persona, role, content, emotion, created_at)
-     VALUES (?, 'sora', 'assistant', ?, 'calm', ?)`
-  ).run(userId, PERSONAS.sora.welcomeMessage, now);
+     VALUES (?, 'sora', 'assistant', ?, 'calm', ?)`,
+    [userId, PERSONAS.sora.welcomeMessage, now]
+  );
 }
 
 export async function handleAuthRoutes({ req, res, pathname, db, hub }) {
   if (req.method === 'GET' && pathname === '/api/auth/me') {
-    const user = getSessionUser(db, req);
+    const user = await getSessionUser(db, req);
     sendJson(res, 200, { user });
     return true;
   }
@@ -50,7 +52,7 @@ export async function handleAuthRoutes({ req, res, pathname, db, hub }) {
       return true;
     }
 
-    const existing = db.prepare('SELECT id FROM users WHERE username = ?').get(username);
+    const existing = await db.get('SELECT id FROM users WHERE username = ?', [username]);
     if (existing) {
       sendError(res, 409, 'Username sudah digunakan.');
       return true;
@@ -60,25 +62,25 @@ export async function handleAuthRoutes({ req, res, pathname, db, hub }) {
     const now = new Date().toISOString();
     const passwordHash = hashPassword(password);
 
-    db.prepare(
+    await db.run(
       `INSERT INTO users (id, username, display_name, password_hash, is_guest, created_at)
-       VALUES (?, ?, ?, ?, 0, ?)`
-    ).run(userId, username, displayName, passwordHash, now);
+       VALUES (?, ?, ?, ?, 0, ?)`,
+      [userId, username, displayName, passwordHash, now]
+    );
 
-    provisionUserCompanion(db, userId);
+    await provisionUserCompanion(db, userId);
 
-    const { token } = createSession(db, userId);
+    const { token } = await createSession(db, userId);
     const user = { id: userId, username, displayName, isGuest: false, createdAt: now };
 
-    const joinRes = db
-      .prepare(
-        `INSERT INTO lounge_events (user_id, author_name, event_type, message, cheers_count, created_at)
-         VALUES (?, ?, 'join', ?, 0, ?)`
-      )
-      .run(userId, displayName, `${displayName} baru bergabung ke Platonik.`, now);
+    const joinId = await db.insertReturningId(
+      `INSERT INTO lounge_events (user_id, author_name, event_type, message, cheers_count, created_at)
+       VALUES (?, ?, 'join', ?, 0, ?)`,
+      [userId, displayName, `${displayName} baru bergabung ke Platonik.`, now]
+    );
 
     hub.broadcast('join', {
-      id: Number(joinRes.lastInsertRowid),
+      id: joinId,
       authorName: displayName,
       eventType: 'join',
       message: `${displayName} baru bergabung ke Platonik.`,
@@ -100,19 +102,18 @@ export async function handleAuthRoutes({ req, res, pathname, db, hub }) {
       return true;
     }
 
-    const row = db
-      .prepare(
-        `SELECT id, username, display_name, password_hash, is_guest, created_at
-         FROM users WHERE username = ?`
-      )
-      .get(username);
+    const row = await db.get(
+      `SELECT id, username, display_name, password_hash, is_guest, created_at
+       FROM users WHERE username = ?`,
+      [username]
+    );
 
     if (!row || !verifyPassword(password, row.password_hash)) {
       sendError(res, 401, 'Username atau password salah.');
       return true;
     }
 
-    const { token } = createSession(db, row.id);
+    const { token } = await createSession(db, row.id);
     const user = {
       id: row.id,
       username: row.username,
@@ -133,14 +134,15 @@ export async function handleAuthRoutes({ req, res, pathname, db, hub }) {
     const now = new Date().toISOString();
     const randomPasswordHash = hashPassword(crypto.randomBytes(24).toString('hex'));
 
-    db.prepare(
+    await db.run(
       `INSERT INTO users (id, username, display_name, password_hash, is_guest, created_at)
-       VALUES (?, ?, ?, ?, 1, ?)`
-    ).run(userId, username, displayName, randomPasswordHash, now);
+       VALUES (?, ?, ?, ?, 1, ?)`,
+      [userId, username, displayName, randomPasswordHash, now]
+    );
 
-    provisionUserCompanion(db, userId);
+    await provisionUserCompanion(db, userId);
 
-    const { token } = createSession(db, userId);
+    const { token } = await createSession(db, userId);
     const user = { id: userId, username, displayName, isGuest: true, createdAt: now };
 
     sendJson(res, 201, { user }, { 'Set-Cookie': sessionCookieHeader(token) });
@@ -148,7 +150,7 @@ export async function handleAuthRoutes({ req, res, pathname, db, hub }) {
   }
 
   if (req.method === 'POST' && pathname === '/api/auth/logout') {
-    destroySession(db, req);
+    await destroySession(db, req);
     sendJson(res, 200, { ok: true }, { 'Set-Cookie': clearSessionCookieHeader() });
     return true;
   }

@@ -13,12 +13,13 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const DEFAULT_PUBLIC_DIR = path.resolve(__dirname, '../public');
 
-export function createApp({
+export async function createApp({
   dbPath = process.env.DB_PATH || './data/platonik.db',
+  databaseUrl,
   port = Number(process.env.PORT || 3000),
   publicDir = DEFAULT_PUBLIC_DIR
 } = {}) {
-  const db = openDatabase(dbPath);
+  const db = await openDatabase({ dbPath, databaseUrl });
   const hub = createLoungeHub();
 
   const server = http.createServer(async (req, res) => {
@@ -27,8 +28,10 @@ export function createApp({
       const pathname = requestUrl.pathname;
 
       if (req.method === 'GET' && pathname === '/api/health') {
+        await db.get('SELECT 1 AS ok');
         sendJson(res, 200, {
           status: 'ok',
+          dbDialect: db.dialect,
           timestamp: new Date().toISOString(),
           onlineCount: hub.getOnlineCount()
         });
@@ -87,7 +90,7 @@ export function createApp({
       }
       server.close(() => resolve());
     });
-    db.close();
+    await db.close();
   }
 
   return { server, db, hub, start, close };

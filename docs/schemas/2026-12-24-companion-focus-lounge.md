@@ -39,7 +39,7 @@ Membangun pondasi arsitektur modular platform **Platonik** sekaligus modul perda
 └─────────┼────────────────┼───────────────┼──────────────┼─────────┘
           ▼                ▼               ▼              ▼
 ┌───────────────────────────────┐  ┌────────────────────────────────┐
-│  SQLite (node:sqlite, WAL)    │  │ Opsional: Gemini REST API      │
+│  PostgreSQL (pg) / SQLite     │  │ Opsional: Gemini REST API      │
 │  users, sessions, memories,   │  │ (dipanggil server-side jika    │
 │  user_companions, messages,   │  │  GEMINI_API_KEY tersedia;      │
 │  focus_sessions, lounge_events│  │  fallback lokal otomatis)      │
@@ -50,7 +50,7 @@ Membangun pondasi arsitektur modular platform **Platonik** sekaligus modul perda
 
 ## 3. Skema Database (`src/db/database.js`)
 
-Seluruh tabel menggunakan `PRAGMA foreign_keys = ON` dan `journal_mode = WAL` (untuk penyimpanan file):
+Seluruh tabel menggunakan adapter async *dual-driver* yang otomatis memakai **PostgreSQL (`pg`)** saat `DATABASE_URL` atau `CLOUD_SQL_CONNECTION_NAME` tersedia (menggunakan `BIGSERIAL PRIMARY KEY`), dan fallback ke **SQLite (`node:sqlite`, `PRAGMA foreign_keys = ON`, `WAL`)** untuk lokal/testing:
 
 - **`users`**: `id` (PK), `username` (UNIQUE), `display_name`, `password_hash`, `is_guest`, `created_at`
 - **`sessions`**: `token` (PK), `user_id` (FK → `users.id`), `expires_at`, `created_at`

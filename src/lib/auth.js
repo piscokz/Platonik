@@ -23,15 +23,16 @@ export function verifyPassword(password, storedHash) {
   return crypto.timingSafeEqual(derived, expected);
 }
 
-export function createSession(db, userId) {
+export async function createSession(db, userId) {
   const token = crypto.randomBytes(32).toString('hex');
   const now = new Date();
   const expiresAt = new Date(now.getTime() + SESSION_MAX_AGE_SEC * 1000).toISOString();
 
-  db.prepare(
+  await db.run(
     `INSERT INTO sessions (token, user_id, expires_at, created_at)
-     VALUES (?, ?, ?, ?)`
-  ).run(token, userId, expiresAt, now.toISOString());
+     VALUES (?, ?, ?, ?)`,
+    [token, userId, expiresAt, now.toISOString()]
+  );
 
   return { token, expiresAt };
 }
@@ -44,24 +45,23 @@ export function clearSessionCookieHeader() {
   return `${SESSION_COOKIE_NAME}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0`;
 }
 
-export function getSessionUser(db, req) {
+export async function getSessionUser(db, req) {
   const cookies = parseCookies(req);
   const token = cookies[SESSION_COOKIE_NAME];
   if (!token) return null;
 
-  const row = db
-    .prepare(
-      `SELECT u.id, u.username, u.display_name, u.is_guest, u.created_at, s.expires_at, s.token
-       FROM sessions s
-       JOIN users u ON u.id = s.user_id
-       WHERE s.token = ?`
-    )
-    .get(token);
+  const row = await db.get(
+    `SELECT u.id, u.username, u.display_name, u.is_guest, u.created_at, s.expires_at, s.token
+     FROM sessions s
+     JOIN users u ON u.id = s.user_id
+     WHERE s.token = ?`,
+    [token]
+  );
 
   if (!row) return null;
 
   if (Date.parse(row.expires_at) <= Date.now()) {
-    db.prepare('DELETE FROM sessions WHERE token = ?').run(token);
+    await db.run('DELETE FROM sessions WHERE token = ?', [token]);
     return null;
   }
 
@@ -74,9 +74,9 @@ export function getSessionUser(db, req) {
   };
 }
 
-export function destroySession(db, req) {
+export async function destroySession(db, req) {
   const cookies = parseCookies(req);
   const token = cookies[SESSION_COOKIE_NAME];
   if (!token) return;
-  db.prepare('DELETE FROM sessions WHERE token = ?').run(token);
+  await db.run('DELETE FROM sessions WHERE token = ?', [token]);
 }

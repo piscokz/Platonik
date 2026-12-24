@@ -18,13 +18,12 @@ export async function handleLoungeRoutes({ req, res, pathname, db, hub }) {
   }
 
   if (req.method === 'GET' && pathname === '/api/lounge/events') {
-    const events = db
-      .prepare(
+    const events = (
+      await db.all(
         `SELECT id, author_name, event_type, message, cheers_count, created_at
          FROM lounge_events ORDER BY id DESC LIMIT 25`
       )
-      .all()
-      .map(formatEvent);
+    ).map(formatEvent);
 
     sendJson(res, 200, {
       events,
@@ -34,13 +33,13 @@ export async function handleLoungeRoutes({ req, res, pathname, db, hub }) {
   }
 
   if (req.method === 'GET' && pathname === '/api/lounge/stream') {
-    const user = getSessionUser(db, req);
+    const user = await getSessionUser(db, req);
     hub.addClient(req, res, user);
     return true;
   }
 
   if (req.method === 'POST' && pathname === '/api/lounge/cheer') {
-    const user = getSessionUser(db, req);
+    const user = await getSessionUser(db, req);
     if (!user) {
       sendError(res, 401, 'Silakan masuk untuk mengirim semangat.');
       return true;
@@ -50,23 +49,21 @@ export async function handleLoungeRoutes({ req, res, pathname, db, hub }) {
     const targetEventId = body.targetEventId ? Number(body.targetEventId) : null;
 
     if (targetEventId && Number.isInteger(targetEventId)) {
-      const updateRes = db
-        .prepare(
-          `UPDATE lounge_events SET cheers_count = cheers_count + 1 WHERE id = ?`
-        )
-        .run(targetEventId);
+      const updateRes = await db.run(
+        `UPDATE lounge_events SET cheers_count = cheers_count + 1 WHERE id = ?`,
+        [targetEventId]
+      );
 
       if (Number(updateRes.changes) === 0) {
         sendError(res, 404, 'Aktivitas tidak ditemukan.');
         return true;
       }
 
-      const row = db
-        .prepare(
-          `SELECT id, author_name, event_type, message, cheers_count, created_at
-           FROM lounge_events WHERE id = ?`
-        )
-        .get(targetEventId);
+      const row = await db.get(
+        `SELECT id, author_name, event_type, message, cheers_count, created_at
+         FROM lounge_events WHERE id = ?`,
+        [targetEventId]
+      );
 
       const event = formatEvent(row);
       hub.broadcast('cheer', { mode: 'reaction', event, cheeredBy: user.displayName });
@@ -85,15 +82,14 @@ export async function handleLoungeRoutes({ req, res, pathname, db, hub }) {
     }
 
     const now = new Date().toISOString();
-    const insertRes = db
-      .prepare(
-        `INSERT INTO lounge_events (user_id, author_name, event_type, message, cheers_count, created_at)
-         VALUES (?, ?, 'cheer', ?, 0, ?)`
-      )
-      .run(user.id, user.displayName, message, now);
+    const eventId = await db.insertReturningId(
+      `INSERT INTO lounge_events (user_id, author_name, event_type, message, cheers_count, created_at)
+       VALUES (?, ?, 'cheer', ?, 0, ?)`,
+      [user.id, user.displayName, message, now]
+    );
 
     const event = {
-      id: Number(insertRes.lastInsertRowid),
+      id: eventId,
       authorName: user.displayName,
       eventType: 'cheer',
       message,

@@ -6,7 +6,7 @@ let app;
 let baseUrl;
 
 before(async () => {
-  app = createApp({ dbPath: ':memory:', port: 0 });
+  app = await createApp({ dbPath: ':memory:', port: 0 });
   const port = await app.start();
   baseUrl = `http://127.0.0.1:${port}`;
 });
@@ -39,6 +39,7 @@ test('GET /api/health returns ok status', async () => {
   const { res, data } = await reqJson('/api/health');
   assert.equal(res.status, 200);
   assert.equal(data.status, 'ok');
+  assert.equal(data.dbDialect, 'sqlite');
   assert.equal(typeof data.onlineCount, 'number');
 });
 
