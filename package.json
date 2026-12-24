@@ -1,0 +1,17 @@
+{
+  "name": "platonik",
+  "version": "0.1.0",
+  "description": "Platonik — Full-stack interactive companion, focus studio, and real-time community lounge.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "start": "node --no-warnings=ExperimentalWarning src/server.js",
+    "dev": "node --watch --no-warnings=ExperimentalWarning src/server.js",
+    "test": "node --test --no-warnings=ExperimentalWarning test/*.test.js"
+  },
+  "dependencies": {
+    "pg": "^8.23.1"
+  }
+}
