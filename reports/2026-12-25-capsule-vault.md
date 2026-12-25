@@ -2,8 +2,7 @@
 
 - **Tanggal (WIB)**: `2026-12-25`
 - **Base branch**: `main` (`dc8d3b2`)
-- **Branch fitur lokal**: `daily/2026-12-25-capsule-vault`
-- **Status GitHub**: **Belum di-push** (menunggu konfirmasi pengguna)
+- **Status GitHub**: **Sudah di-push ke remote** (`origin/daily/2026-12-25-capsule-vault`) setelah konfirmasi pengguna.
 
 ---
 
@@ -113,8 +112,8 @@ Dokumen lengkap: `docs/schemas/2026-12-25-capsule-vault.md`
 
 ---
 
-## 6. Status Git & Komitmen Lokal
+## 6. Status Git & Komitmen Remote
 
-- Perubahan disimpan pada branch: `daily/2026-12-25-capsule-vault`.
-- **Tidak ada perintah `git push` atau modifikasi branch remote** sesuai instruksi.
-- Siap di-push ke GitHub begitu pengguna memberikan konfirmasi persetujuan.
+- **Branch lokal & remote**: `daily/2026-12-25-capsule-vault` (tracking `origin/daily/2026-12-25-capsule-vault`).
+- **Status push**: Berhasil di-push ke GitHub (`piscokz/Platonik`) setelah konfirmasi pengguna.
+- **Pull Request URL**: https://github.com/piscokz/Platonik/pull/new/daily/2026-12-25-capsule-vault
