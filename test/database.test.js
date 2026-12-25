@@ -136,5 +136,29 @@ test('openDatabase(:memory:) uses SQLite adapter end-to-end', async () => {
   const del = await db.run('DELETE FROM lounge_events WHERE id = ?', [newId]);
   assert.equal(del.changes, 1);
 
+  // Test capsules table creation and operations in SQLite
+  const now = new Date().toISOString();
+  await db.run(
+    `INSERT INTO users (id, username, display_name, password_hash, is_guest, created_at)
+     VALUES (?, ?, ?, ?, 0, ?)`,
+    ['u_capsule_tester', 'cap_tester', 'Capsule Tester', 'fakehash', now]
+  );
+
+  const capId = 'cap_test_123';
+  await db.run(
+    `INSERT INTO capsules (id, user_id, title, category, content, mood_tag, companion_persona, companion_note, status, created_at, unlocks_at, unlocked_at, reflection_note, is_milestone_shared)
+     VALUES (?, ?, ?, 'tujuan', ?, 'semangat', 'kai', 'Catatan Kai', 'sealed', ?, ?, NULL, NULL, 0)`,
+    [capId, 'u_capsule_tester', 'Uji Kapsul DB', 'Isi rahasia', now, now]
+  );
+
+  const capRow = await db.get('SELECT * FROM capsules WHERE id = ?', [capId]);
+  assert.equal(capRow.title, 'Uji Kapsul DB');
+  assert.equal(capRow.status, 'sealed');
+
+  await db.run('UPDATE capsules SET status = ? WHERE id = ?', ['unlocked', capId]);
+  const capRow2 = await db.get('SELECT status FROM capsules WHERE id = ?', [capId]);
+  assert.equal(capRow2.status, 'unlocked');
+
   await db.close();
 });
+

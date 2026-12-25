@@ -1,9 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import pg from 'pg';
-
-const { Pool } = pg;
 
 export const SQLITE_SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS users (
@@ -71,10 +68,29 @@ CREATE TABLE IF NOT EXISTS lounge_events (
   created_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS capsules (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  category TEXT NOT NULL DEFAULT 'refleksi',
+  content TEXT NOT NULL,
+  mood_tag TEXT DEFAULT 'tenang',
+  companion_persona TEXT NOT NULL DEFAULT 'sora',
+  companion_note TEXT,
+  status TEXT NOT NULL DEFAULT 'sealed' CHECK(status IN ('sealed', 'unlocked')),
+  created_at TEXT NOT NULL,
+  unlocks_at TEXT NOT NULL,
+  unlocked_at TEXT,
+  reflection_note TEXT,
+  is_milestone_shared INTEGER NOT NULL DEFAULT 0
+);
+
 CREATE INDEX IF NOT EXISTS idx_messages_user_id ON messages(user_id, id);
 CREATE INDEX IF NOT EXISTS idx_memories_user_id ON memories(user_id, id);
 CREATE INDEX IF NOT EXISTS idx_focus_user_status ON focus_sessions(user_id, status);
 CREATE INDEX IF NOT EXISTS idx_lounge_events_id ON lounge_events(id DESC);
+CREATE INDEX IF NOT EXISTS idx_capsules_user_status ON capsules(user_id, status);
+CREATE INDEX IF NOT EXISTS idx_capsules_unlocks_at ON capsules(unlocks_at);
 `;
 
 export const POSTGRES_SCHEMA_SQL = `
@@ -143,10 +159,29 @@ CREATE TABLE IF NOT EXISTS lounge_events (
   created_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS capsules (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  category TEXT NOT NULL DEFAULT 'refleksi',
+  content TEXT NOT NULL,
+  mood_tag TEXT DEFAULT 'tenang',
+  companion_persona TEXT NOT NULL DEFAULT 'sora',
+  companion_note TEXT,
+  status TEXT NOT NULL DEFAULT 'sealed' CHECK(status IN ('sealed', 'unlocked')),
+  created_at TEXT NOT NULL,
+  unlocks_at TEXT NOT NULL,
+  unlocked_at TEXT,
+  reflection_note TEXT,
+  is_milestone_shared INTEGER NOT NULL DEFAULT 0
+);
+
 CREATE INDEX IF NOT EXISTS idx_messages_user_id ON messages(user_id, id);
 CREATE INDEX IF NOT EXISTS idx_memories_user_id ON memories(user_id, id);
 CREATE INDEX IF NOT EXISTS idx_focus_user_status ON focus_sessions(user_id, status);
 CREATE INDEX IF NOT EXISTS idx_lounge_events_id ON lounge_events(id DESC);
+CREATE INDEX IF NOT EXISTS idx_capsules_user_status ON capsules(user_id, status);
+CREATE INDEX IF NOT EXISTS idx_capsules_unlocks_at ON capsules(unlocks_at);
 `;
 
 export function convertPlaceholdersToPg(sql) {
@@ -341,6 +376,16 @@ export async function openDatabase(options = {}) {
 
   let adapter;
   if (usePostgres) {
+    let pgModule;
+    try {
+      pgModule = await import('pg');
+    } catch (err) {
+      throw new Error(
+        'Driver PostgreSQL ("pg") diperlukan saat DATABASE_URL aktif, namun modul tidak ditemukan: ' +
+          err.message
+      );
+    }
+    const Pool = pgModule.default?.Pool || pgModule.Pool;
     const config = buildPgPoolConfig(resolvedDatabaseUrl, env);
     const pool = new Pool(config);
     adapter = createPostgresAdapter(pool);

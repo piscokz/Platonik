@@ -124,6 +124,9 @@
           <button id="nav-memory" class="nav-link" type="button" data-view="memory">
             Memori <span id="nav-memory-count" class="nav-count">0</span>
           </button>
+          <button id="nav-capsules" class="nav-link" type="button" data-view="capsules">
+            Kapsul Waktu <span id="nav-capsules-count" class="nav-count">0</span>
+          </button>
           <button id="nav-lounge" class="nav-link" type="button" data-view="lounge">Live Lounge</button>
         </nav>
 
@@ -294,8 +297,126 @@
 
         <ul id="lounge-feed" class="lounge-feed"></ul>
       </section>
+
+      <!-- VIEW 4: CAPSULE VAULT -->
+      <section id="view-capsules" class="view-section" aria-label="Capsule Vault" hidden>
+        <div class="section-header">
+          <div>
+            <h2>Capsule Vault</h2>
+            <p class="panel-sub">Surat &amp; komitmen ber-segel waktu. Terkunci secara kriptografis di server dan teks rahasia hanya terungkap saat jam server melewati waktu buka.</p>
+          </div>
+          <button id="open-seal-modal-btn" type="button" class="btn btn-accent">+ Segel Kapsul Baru</button>
+        </div>
+
+        <div class="capsules-toolbar">
+          <div class="capsules-filters" role="tablist" aria-label="Filter status kapsul">
+            <button class="capsule-filter-btn is-active" type="button" data-filter="all">Semua (<span id="capsule-count-all">0</span>)</button>
+            <button class="capsule-filter-btn" type="button" data-filter="sealed">Terkunci (<span id="capsule-count-sealed">0</span>)</button>
+            <button class="capsule-filter-btn" type="button" data-filter="ready">Siap Dibuka (<span id="capsule-count-ready">0</span>)</button>
+            <button class="capsule-filter-btn" type="button" data-filter="unlocked">Sudah Dibuka (<span id="capsule-count-unlocked">0</span>)</button>
+          </div>
+          <div class="server-time-indicator">
+            <span class="status-dot status-dot--gold" aria-hidden="true"></span>
+            <span>Waktu Server: <time id="capsules-server-time" class="mono-stat">--:--:--</time></span>
+          </div>
+        </div>
+
+        <div id="capsules-grid" class="capsules-grid" aria-live="polite"></div>
+      </section>
     </main>
   </div>
+
+  <!-- MODAL: SEAL NEW CAPSULE -->
+  <dialog id="modal-seal-capsule" class="platonik-dialog" aria-labelledby="seal-modal-title">
+    <div class="dialog-box">
+      <header class="dialog-header">
+        <div>
+          <span class="wax-seal-badge" aria-hidden="true">✦</span>
+          <h2 id="seal-modal-title">Segel Kapsul Waktu Baru</h2>
+        </div>
+        <button id="close-seal-modal-btn" type="button" class="btn btn-ghost btn-sm" aria-label="Tutup modal">✕</button>
+      </header>
+
+      <form id="seal-form" class="seal-form">
+        <div class="field">
+          <label for="seal-title-input">Judul / Pengingat Kapsul</label>
+          <input id="seal-title-input" type="text" placeholder="contoh: Evaluasi Pencapaian & Target Kuartal Ini" maxlength="120" required>
+        </div>
+
+        <div class="fields-row">
+          <div class="field">
+            <label for="seal-category-select">Kategori</label>
+            <select id="seal-category-select">
+              <option value="refleksi">Refleksi Diri</option>
+              <option value="tujuan">Target &amp; Sasaran</option>
+              <option value="janji">Janji &amp; Komitmen</option>
+              <option value="rahasia">Catatan Rahasia</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="seal-mood-select">Mood Saat Menulis</label>
+            <select id="seal-mood-select">
+              <option value="tenang">Tenang &amp; Damai</option>
+              <option value="semangat">Bersemangat &amp; Ambisius</option>
+              <option value="berharap">Penuh Harapan</option>
+              <option value="cemas">Cemas / Ragu</option>
+              <option value="lelah">Lelah / Butuh Rehat</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Waktu Pembukaan (Server Time-Lock)</label>
+          <div class="seal-presets" role="group" aria-label="Pilih durasi kunci">
+            <button type="button" class="seal-preset-btn is-active" data-minutes="1">1m Demo</button>
+            <button type="button" class="seal-preset-btn" data-minutes="60">1 Jam</button>
+            <button type="button" class="seal-preset-btn" data-minutes="1440">1 Hari</button>
+            <button type="button" class="seal-preset-btn" data-minutes="10080">1 Minggu</button>
+            <button type="button" class="seal-preset-btn" data-minutes="custom">Kustom Tanggal</button>
+          </div>
+          <div id="seal-custom-time-group" class="seal-custom-time-group" hidden>
+            <input id="seal-custom-date-input" type="datetime-local" aria-label="Pilih tanggal dan waktu buka kustom">
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="seal-content-input">Isi Surat / Pesan Masa Depan</label>
+          <p class="field-hint">Teks ini dirahasiakan &amp; tidak dapat diintip lewat browser sebelum jam server melewati waktu buka.</p>
+          <textarea id="seal-content-input" rows="5" placeholder="Tuliskan apa yang kamu rasakan sekarang, komitmen yang ingin kamu buktikan, atau pesan hangat untuk dirimu di masa depan..." maxlength="5000" required></textarea>
+        </div>
+
+        <div class="companion-witness-box">
+          <div class="witness-header">
+            <span class="witness-icon">📜</span>
+            <span>Saksi Segel: <strong id="seal-companion-name">Sora</strong></span>
+          </div>
+          <p id="seal-witness-preview" class="witness-preview">"Sora menjadi saksi segel kapsul ini..."</p>
+        </div>
+
+        <div class="dialog-footer">
+          <button id="cancel-seal-btn" type="button" class="btn btn-ghost">Batal</button>
+          <button id="submit-seal-btn" type="submit" class="btn btn-primary">Kunci &amp; Segel di Server</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- MODAL: VIEW / UNLOCK CAPSULE -->
+  <dialog id="modal-view-capsule" class="platonik-dialog" aria-labelledby="view-modal-title">
+    <div class="dialog-box dialog-box--parchment">
+      <header class="dialog-header">
+        <div class="capsule-modal-title-row">
+          <span id="view-capsule-badge" class="capsule-status-pill">Terkunci</span>
+          <h2 id="view-modal-title">Surat Masa Lalu</h2>
+        </div>
+        <button id="close-view-modal-btn" type="button" class="btn btn-ghost btn-sm" aria-label="Tutup modal">✕</button>
+      </header>
+
+      <div id="view-capsule-body" class="capsule-dialog-content">
+        <!-- Rendered dynamically -->
+      </div>
+    </div>
+  </dialog>
 
   <script type="module" src="/app.js"></script>
 </body>

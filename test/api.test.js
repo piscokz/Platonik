@@ -233,3 +233,148 @@ test('Live Lounge SSE streams presence and real-time cheer broadcast', async () 
   controller.abort();
   await reader.cancel().catch(() => {});
 });
+
+test('Capsule Vault lifecycle: seal, redaction, 403 premature unlock, past unlock, reflection, lounge share, and isolation', async () => {
+  const userA = await reqJson('/api/auth/guest', { method: 'POST' });
+  const cookieA = extractCookie(userA.res);
+
+  // 1. Unauthenticated check
+  const unauth = await reqJson('/api/capsules');
+  assert.equal(unauth.res.status, 401);
+
+  // 2. Validation check: rejects invalid category & past unlock time
+  const invalidCat = await reqJson('/api/capsules', {
+    method: 'POST',
+    cookie: cookieA,
+    body: {
+      title: 'Target Rahasia',
+      content: 'Isi surat rahasia',
+      category: 'ngawur',
+      durationMinutes: 10
+    }
+  });
+  assert.equal(invalidCat.res.status, 400);
+
+  const pastUnlock = await reqJson('/api/capsules', {
+    method: 'POST',
+    cookie: cookieA,
+    body: {
+      title: 'Target Masa Lalu',
+      content: 'Surat terlambat',
+      category: 'refleksi',
+      unlocksAt: new Date(Date.now() - 60000).toISOString()
+    }
+  });
+  assert.equal(pastUnlock.res.status, 400);
+
+  // 3. Seal a valid capsule (1 hour in future)
+  const seal = await reqJson('/api/capsules', {
+    method: 'POST',
+    cookie: cookieA,
+    body: {
+      title: 'Menulis Skema Arsitektur Platonik',
+      content: 'Pesan rahasia untuk diri sendiri: jangan pernah menyerah!',
+      category: 'tujuan',
+      moodTag: 'semangat',
+      durationMinutes: 60
+    }
+  });
+  assert.equal(seal.res.status, 201);
+  const capsuleId = seal.data.capsule.id;
+  assert.ok(capsuleId.startsWith('cap_'));
+  assert.equal(seal.data.capsule.status, 'sealed');
+  assert.equal(seal.data.capsule.isReady, false);
+  assert.ok(seal.data.capsule.remainingSec > 3500);
+  assert.ok(seal.data.capsule.companionNote.length > 5);
+
+  // 4. GET /api/capsules confirms content is REDACTED (null)
+  const list1 = await reqJson('/api/capsules', { cookie: cookieA });
+  assert.equal(list1.res.status, 200);
+  const foundSealed = list1.data.capsules.find((c) => c.id === capsuleId);
+  assert.ok(foundSealed);
+  assert.equal(foundSealed.content, null, 'Content MUST be redacted while sealed!');
+  assert.equal(foundSealed.isReady, false);
+
+  // 5. Premature unlock returns 403 Forbidden
+  const premature = await reqJson(`/api/capsules/${capsuleId}/unlock`, {
+    method: 'POST',
+    cookie: cookieA
+  });
+  assert.equal(premature.res.status, 403);
+  assert.match(premature.data.error, /masih disegel/);
+
+  // 6. Simulate time passing by updating unlocks_at to 10 seconds ago
+  const pastTimestamp = new Date(Date.now() - 10000).toISOString();
+  await app.db.run('UPDATE capsules SET unlocks_at = ? WHERE id = ?', [pastTimestamp, capsuleId]);
+
+  // GET /api/capsules now indicates isReady = true, but content is still null until explicitly unlocked
+  const list2 = await reqJson('/api/capsules', { cookie: cookieA });
+  const foundReady = list2.data.capsules.find((c) => c.id === capsuleId);
+  assert.equal(foundReady.isReady, true);
+  assert.equal(foundReady.content, null);
+
+  // 7. Legitimate unlock: reveals content and awards +15 Bond XP
+  const unlockRes = await reqJson(`/api/capsules/${capsuleId}/unlock`, {
+    method: 'POST',
+    cookie: cookieA
+  });
+  assert.equal(unlockRes.res.status, 200);
+  assert.equal(unlockRes.data.capsule.status, 'unlocked');
+  assert.equal(
+    unlockRes.data.capsule.content,
+    'Pesan rahasia untuk diri sendiri: jangan pernah menyerah!'
+  );
+  assert.equal(unlockRes.data.xpAwarded, 15);
+  assert.ok(unlockRes.data.celebrationMessage.includes('15 Bond XP'));
+
+  // 8. Add reflection note
+  const reflect = await reqJson(`/api/capsules/${capsuleId}/reflect`, {
+    method: 'POST',
+    cookie: cookieA,
+    body: {
+      reflectionNote: 'Surat ini berhasil kubaca! Target tercapai dengan sangat baik.'
+    }
+  });
+  assert.equal(reflect.res.status, 200);
+  assert.equal(
+    reflect.data.capsule.reflectionNote,
+    'Surat ini berhasil kubaca! Target tercapai dengan sangat baik.'
+  );
+
+  // 9. Share to Live Lounge
+  const share = await reqJson(`/api/capsules/${capsuleId}/share-lounge`, {
+    method: 'POST',
+    cookie: cookieA
+  });
+  assert.equal(share.res.status, 200);
+  assert.equal(share.data.shared, true);
+
+  const loungeEvents = await reqJson('/api/lounge/events');
+  assert.ok(
+    loungeEvents.data.events.some((e) =>
+      e.message.includes('Membuka Kapsul Waktu: "Menulis Skema Arsitektur Platonik"')
+    )
+  );
+
+  // 10. Strict multi-user isolation: User B cannot delete User A's capsule
+  const userB = await reqJson('/api/auth/guest', { method: 'POST' });
+  const cookieB = extractCookie(userB.res);
+
+  const crossDel = await reqJson(`/api/capsules/${capsuleId}`, {
+    method: 'DELETE',
+    cookie: cookieB
+  });
+  assert.equal(crossDel.res.status, 404);
+
+  // User A deletes own capsule successfully
+  const ownDel = await reqJson(`/api/capsules/${capsuleId}`, {
+    method: 'DELETE',
+    cookie: cookieA
+  });
+  assert.equal(ownDel.res.status, 200);
+  assert.equal(ownDel.data.deleted, true);
+
+  // Capsule no longer in list
+  const list3 = await reqJson('/api/capsules', { cookie: cookieA });
+  assert.ok(!list3.data.capsules.some((c) => c.id === capsuleId));
+});

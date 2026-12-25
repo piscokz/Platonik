@@ -4,6 +4,11 @@ const state = {
   personas: [],
   messages: [],
   memories: [],
+  capsules: [],
+  capsulesStats: { totalCount: 0, sealedCount: 0, readyCount: 0, unlockedCount: 0 },
+  capsuleFilter: 'all',
+  selectedSealMinutes: 1,
+  capsulesTimer: null,
   engine: 'local-persona',
   activeFocus: null,
   recentFocus: [],
@@ -33,12 +38,40 @@ const els = {
   topbarOnlineCount: document.getElementById('topbar-online-count'),
   loungeOnlineCount: document.getElementById('lounge-online-count'),
   navMemoryCount: document.getElementById('nav-memory-count'),
+  navCapsulesCount: document.getElementById('nav-capsules-count'),
   navLinks: document.querySelectorAll('.nav-link'),
   views: {
     studio: document.getElementById('view-studio'),
     memory: document.getElementById('view-memory'),
+    capsules: document.getElementById('view-capsules'),
     lounge: document.getElementById('view-lounge')
   },
+  openSealModalBtn: document.getElementById('open-seal-modal-btn'),
+  modalSealCapsule: document.getElementById('modal-seal-capsule'),
+  closeSealModalBtn: document.getElementById('close-seal-modal-btn'),
+  cancelSealBtn: document.getElementById('cancel-seal-btn'),
+  sealForm: document.getElementById('seal-form'),
+  sealTitleInput: document.getElementById('seal-title-input'),
+  sealCategorySelect: document.getElementById('seal-category-select'),
+  sealMoodSelect: document.getElementById('seal-mood-select'),
+  sealContentInput: document.getElementById('seal-content-input'),
+  sealPresetBtns: document.querySelectorAll('.seal-preset-btn'),
+  sealCustomTimeGroup: document.getElementById('seal-custom-time-group'),
+  sealCustomDateInput: document.getElementById('seal-custom-date-input'),
+  sealCompanionName: document.getElementById('seal-companion-name'),
+  sealWitnessPreview: document.getElementById('seal-witness-preview'),
+  capsuleFilterBtns: document.querySelectorAll('.capsule-filter-btn'),
+  capsuleCountAll: document.getElementById('capsule-count-all'),
+  capsuleCountSealed: document.getElementById('capsule-count-sealed'),
+  capsuleCountReady: document.getElementById('capsule-count-ready'),
+  capsuleCountUnlocked: document.getElementById('capsule-count-unlocked'),
+  capsulesServerTime: document.getElementById('capsules-server-time'),
+  capsulesGrid: document.getElementById('capsules-grid'),
+  modalViewCapsule: document.getElementById('modal-view-capsule'),
+  closeViewModalBtn: document.getElementById('close-view-modal-btn'),
+  viewModalTitle: document.getElementById('view-modal-title'),
+  viewCapsuleBadge: document.getElementById('view-capsule-badge'),
+  viewCapsuleBody: document.getElementById('view-capsule-body'),
   companionAvatar: document.getElementById('companion-avatar'),
   companionName: document.getElementById('companion-name'),
   companionMood: document.getElementById('companion-mood'),
@@ -152,6 +185,9 @@ function switchView(viewName) {
   }
   for (const link of els.navLinks) {
     link.classList.toggle('is-active', link.dataset.view === viewName);
+  }
+  if (viewName === 'capsules') {
+    loadCapsules();
   }
 }
 
@@ -443,10 +479,11 @@ function disconnectLoungeStream() {
 }
 
 async function loadWorkspace() {
-  const [compData, focusData, loungeData] = await Promise.all([
+  const [compData, focusData, loungeData, capsuleData] = await Promise.all([
     api('/api/companion/state'),
     api('/api/focus/state'),
-    api('/api/lounge/events')
+    api('/api/lounge/events'),
+    api('/api/capsules')
   ]);
 
   state.companion = compData.companion;
@@ -463,18 +500,24 @@ async function loadWorkspace() {
   state.loungeEvents = loungeData.events || [];
   state.onlineCount = Number(loungeData.onlineCount || 0);
 
+  state.capsules = capsuleData.capsules || [];
+  state.capsulesStats = capsuleData.stats || { totalCount: 0, sealedCount: 0, readyCount: 0, unlockedCount: 0 };
+
   els.userDisplayLabel.textContent = state.user.displayName;
   renderCompanion();
   renderMessages();
   renderMemories();
   renderFocus();
   renderLounge();
+  renderCapsules();
+  startCapsulesTimer();
   connectLoungeStream();
 }
 
 function showAuthGate() {
   disconnectLoungeStream();
   stopTimerTick();
+  stopCapsulesTimer();
   state.user = null;
   els.appShell.hidden = true;
   els.authGate.hidden = false;
@@ -668,6 +711,474 @@ async function handleCheerEvent(eventId) {
   }
 }
 
+// --- Capsule Vault Functions ---
+
+function formatDateTime(isoString) {
+  if (!isoString) return '-';
+  try {
+    const d = new Date(isoString);
+    return d.toLocaleString('id-ID', {
+      timeZone: 'Asia/Jakarta',
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    }) + ' WIB';
+  } catch {
+    return isoString;
+  }
+}
+
+function formatCountdown(totalSec) {
+  const s = Math.max(0, Math.floor(totalSec));
+  if (s >= 86400) {
+    const d = Math.floor(s / 86400);
+    const h = Math.floor((s % 86400) / 3600);
+    return `${d}h ${h}j`;
+  }
+  if (s >= 3600) {
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    return `${h}j ${m}m`;
+  }
+  const m = Math.floor(s / 60);
+  const remS = s % 60;
+  return `${m}m ${remS}d`;
+}
+
+function updateSealWitnessPreview() {
+  if (!els.sealWitnessPreview) return;
+  const persona = state.companion?.activePersona || 'sora';
+  const name = state.companion?.personaName || 'Sora';
+  const title = els.sealTitleInput?.value.trim() || 'target ini';
+  const category = els.sealCategorySelect?.value || 'refleksi';
+
+  els.sealCompanionName.textContent = name;
+
+  if (persona === 'kai') {
+    if (category === 'tujuan') {
+      els.sealWitnessPreview.textContent = `"Kai mencatat stempel waktu server untuk target '${title}'. Rencana terarsip rapi; mari kita buktikan eksekusinya."`;
+    } else {
+      els.sealWitnessPreview.textContent = `"Kai memverifikasi segel '${title}'. Catatan tersimpan dengan proteksi server sampai waktu buka."`;
+    }
+  } else if (persona === 'hana') {
+    els.sealWitnessPreview.textContent = `"Hana menyegel '${title}' dengan pita keemasan penuh harapan! Semangat terus, ya! ✨"`;
+  } else {
+    els.sealWitnessPreview.textContent = `"Sora menjadi saksi segel '${title}'. Suratmu tersimpan damai di server sampai waktu tiba."`;
+  }
+}
+
+async function loadCapsules() {
+  try {
+    const data = await api('/api/capsules');
+    state.capsules = data.capsules || [];
+    state.capsulesStats = data.stats || { totalCount: 0, sealedCount: 0, readyCount: 0, unlockedCount: 0 };
+    renderCapsules();
+  } catch (err) {
+    console.error('Gagal memuat kapsul:', err);
+  }
+}
+
+function renderCapsules() {
+  if (!els.capsulesGrid) return;
+
+  const stats = state.capsulesStats || {};
+  els.capsuleCountAll.textContent = stats.totalCount || 0;
+  els.capsuleCountSealed.textContent = stats.sealedCount || 0;
+  els.capsuleCountReady.textContent = stats.readyCount || 0;
+  els.capsuleCountUnlocked.textContent = stats.unlockedCount || 0;
+
+  if (stats.readyCount > 0) {
+    els.navCapsulesCount.textContent = `${stats.readyCount} Siap!`;
+    els.navCapsulesCount.classList.add('is-ready');
+  } else {
+    els.navCapsulesCount.textContent = stats.totalCount || 0;
+    els.navCapsulesCount.classList.remove('is-ready');
+  }
+
+  for (const btn of els.capsuleFilterBtns) {
+    btn.classList.toggle('is-active', btn.dataset.filter === state.capsuleFilter);
+  }
+
+  let list = state.capsules;
+  if (state.capsuleFilter === 'sealed') {
+    list = list.filter((c) => c.status === 'sealed' && !c.isReady);
+  } else if (state.capsuleFilter === 'ready') {
+    list = list.filter((c) => c.status === 'sealed' && c.isReady);
+  } else if (state.capsuleFilter === 'unlocked') {
+    list = list.filter((c) => c.status === 'unlocked');
+  }
+
+  els.capsulesGrid.innerHTML = '';
+
+  if (list.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'panel';
+    empty.style.gridColumn = '1 / -1';
+    empty.style.padding = '48px 24px';
+    empty.style.textAlign = 'center';
+    empty.innerHTML = `
+      <div style="font-size: 2.2rem; margin-bottom: 12px;">📜</div>
+      <h3 style="margin-bottom: 8px;">Belum ada kapsul pada kategori ini</h3>
+      <p class="panel-sub" style="max-width: 440px; margin: 0 auto 20px;">
+        Tulis surat refleksi atau komitmen targetmu dan kunci di server dengan segel waktu.
+      </p>
+      <button type="button" class="btn btn-accent btn-sm" onclick="document.getElementById('open-seal-modal-btn').click()">+ Segel Kapsul Baru</button>
+    `;
+    els.capsulesGrid.appendChild(empty);
+    return;
+  }
+
+  for (const c of list) {
+    const card = document.createElement('article');
+    const isReadySealed = c.status === 'sealed' && c.isReady;
+    const isUnlocked = c.status === 'unlocked';
+
+    card.className = `capsule-card ${
+      isUnlocked ? 'capsule-card--unlocked' : isReadySealed ? 'capsule-card--ready' : 'capsule-card--sealed'
+    }`;
+
+    const stampClass = isUnlocked
+      ? 'capsule-wax-stamp--open'
+      : isReadySealed
+      ? 'capsule-wax-stamp--gold'
+      : '';
+    const stampIcon = isUnlocked ? '📜' : isReadySealed ? '✨' : '🔒';
+
+    const statusBadge = isUnlocked
+      ? '<span class="capsule-status-badge capsule-status-badge--unlocked">Terbuka</span>'
+      : isReadySealed
+      ? '<span class="capsule-status-badge capsule-status-badge--ready">✦ Siap Dibuka!</span>'
+      : '<span class="capsule-status-badge capsule-status-badge--sealed">Terkunci</span>';
+
+    const timelockDisplay = isUnlocked
+      ? `<span class="timelock-label">Status Waktu</span><span class="timelock-time">Dibuka: ${formatDateTime(c.unlockedAt)}</span>`
+      : isReadySealed
+      ? `<span class="timelock-label">Status Kunci</span><span class="timelock-time" style="color:#92400e;">✦ Waktu Tercapai! Siap Diurai</span>`
+      : `<span class="timelock-label">Terkunci Hingga</span><span class="timelock-time timelock-countdown" data-unlocks="${c.unlocksAt}">Sisa: ${formatCountdown(c.remainingSec)}</span>`;
+
+    const actionButton = isReadySealed
+      ? `<button class="btn btn-accent btn-sm btn-open-capsule" type="button" data-id="${c.id}">Buka Segel Sekarang</button>`
+      : isUnlocked
+      ? `<button class="btn btn-secondary btn-sm btn-open-capsule" type="button" data-id="${c.id}">Baca &amp; Refleksi</button>`
+      : `<button class="btn btn-ghost btn-sm btn-open-capsule" type="button" data-id="${c.id}">Detail Segel</button>`;
+
+    card.innerHTML = `
+      <div class="capsule-card-header">
+        <div class="capsule-badge-group">
+          <span class="capsule-cat-badge">${escapeHtml(c.category)}</span>
+          ${statusBadge}
+          <span class="mono-stat" style="font-size: 0.75rem;">Mood: ${escapeHtml(c.moodTag)}</span>
+        </div>
+        <div class="capsule-wax-stamp ${stampClass}" aria-hidden="true">${stampIcon}</div>
+      </div>
+
+      <h3 class="capsule-title">${escapeHtml(c.title)}</h3>
+
+      ${c.companionNote ? `<p class="capsule-companion-quote">"${escapeHtml(c.companionNote)}"</p>` : ''}
+
+      <div class="capsule-timelock-box">
+        ${timelockDisplay}
+      </div>
+
+      <div class="capsule-actions">
+        ${actionButton}
+        <button class="btn btn-ghost btn-sm btn-delete-capsule" type="button" data-id="${c.id}" title="Hapus kapsul">Hapus</button>
+      </div>
+    `;
+
+    card.querySelector('.btn-open-capsule').addEventListener('click', () => openCapsuleModal(c.id));
+    card.querySelector('.btn-delete-capsule').addEventListener('click', () => handleDeleteCapsule(c.id));
+
+    els.capsulesGrid.appendChild(card);
+  }
+}
+
+function startCapsulesTimer() {
+  stopCapsulesTimer();
+  updateCapsulesTimerTick();
+  state.capsulesTimer = setInterval(updateCapsulesTimerTick, 1000);
+}
+
+function stopCapsulesTimer() {
+  if (state.capsulesTimer) {
+    clearInterval(state.capsulesTimer);
+    state.capsulesTimer = null;
+  }
+}
+
+function updateCapsulesTimerTick() {
+  const serverNowMs = Date.now() + state.serverClockOffsetMs;
+  if (els.capsulesServerTime) {
+    const d = new Date(serverNowMs);
+    els.capsulesServerTime.textContent =
+      d.toLocaleTimeString('id-ID', {
+        timeZone: 'Asia/Jakarta',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit'
+      }) + ' WIB';
+  }
+
+  const countdownEls = document.querySelectorAll('.timelock-countdown');
+  let needRefresh = false;
+
+  for (const el of countdownEls) {
+    const unlocksMs = Date.parse(el.dataset.unlocks);
+    const diffSec = Math.max(0, Math.ceil((unlocksMs - serverNowMs) / 1000));
+    el.textContent = `Sisa: ${formatCountdown(diffSec)}`;
+    if (diffSec <= 0) {
+      needRefresh = true;
+    }
+  }
+
+  if (needRefresh) {
+    loadCapsules();
+  }
+}
+
+function openSealModal() {
+  els.sealTitleInput.value = '';
+  els.sealContentInput.value = '';
+  els.sealCategorySelect.value = 'refleksi';
+  els.sealMoodSelect.value = 'tenang';
+  state.selectedSealMinutes = 1;
+
+  for (const btn of els.sealPresetBtns) {
+    btn.classList.toggle('is-active', btn.dataset.minutes === '1');
+  }
+  els.sealCustomTimeGroup.hidden = true;
+
+  updateSealWitnessPreview();
+  if (typeof els.modalSealCapsule.showModal === 'function') {
+    els.modalSealCapsule.showModal();
+  }
+}
+
+function closeSealModal() {
+  if (typeof els.modalSealCapsule.close === 'function') {
+    els.modalSealCapsule.close();
+  }
+}
+
+async function handleSealSubmit(event) {
+  event.preventDefault();
+  const title = els.sealTitleInput.value.trim();
+  const content = els.sealContentInput.value.trim();
+  const category = els.sealCategorySelect.value;
+  const moodTag = els.sealMoodSelect.value;
+
+  if (!title || !content) return;
+
+  const payload = { title, content, category, moodTag };
+
+  if (state.selectedSealMinutes === 'custom') {
+    const customDate = els.sealCustomDateInput.value;
+    if (!customDate) {
+      showToast('Pilih tanggal dan waktu buka kustom.', 'error');
+      return;
+    }
+    payload.unlocksAt = new Date(customDate).toISOString();
+  } else {
+    payload.durationMinutes = Number(state.selectedSealMinutes);
+  }
+
+  try {
+    const data = await api('/api/capsules', {
+      method: 'POST',
+      body: payload
+    });
+    closeSealModal();
+    await loadCapsules();
+    showToast(data.message || 'Kapsul berhasil disegel di server!', 'success');
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+function openCapsuleModal(capsuleId) {
+  const c = state.capsules.find((item) => item.id === capsuleId);
+  if (!c) return;
+
+  const isReadySealed = c.status === 'sealed' && c.isReady;
+  const isUnlocked = c.status === 'unlocked';
+
+  els.viewModalTitle.textContent = c.title;
+  els.viewCapsuleBadge.textContent = isUnlocked ? 'Terbuka' : isReadySealed ? 'Siap Dibuka' : 'Terkunci';
+  els.viewCapsuleBadge.className = `capsule-status-pill ${
+    isUnlocked ? 'capsule-status-pill--unlocked' : isReadySealed ? 'capsule-status-pill--ready' : ''
+  }`;
+
+  els.viewCapsuleBody.innerHTML = '';
+
+  if (isReadySealed) {
+    // Ready to unlock!
+    els.viewCapsuleBody.innerHTML = `
+      <div class="celebration-banner">
+        <span style="font-size: 1.5rem;">⏳ ✨</span>
+        <div>
+          <strong>Waktu Kunci Server Telah Tercapai!</strong>
+          <p class="panel-sub" style="margin-top: 2px;">
+            Timestamp server telah melampaui ${formatDateTime(c.unlocksAt)}. Segel kriptografis kini siap diurai dan diungkapkan.
+          </p>
+        </div>
+      </div>
+
+      <div class="companion-witness-box">
+        <div class="witness-header">
+          <span class="witness-icon">📜</span>
+          <span>Catatan Saksi Segel Awal:</span>
+        </div>
+        <p class="witness-preview">"${escapeHtml(c.companionNote || '')}"</p>
+      </div>
+
+      <p style="font-size: 0.9rem; color: var(--ink-secondary); margin: 16px 0;">
+        Membuka segel ini akan mencatat pembukaan di database, menambah <strong>+15 Bond XP</strong> ke companion aktifmu, dan membuka seluruh teks surat rahasiamu.
+      </p>
+
+      <button id="btn-trigger-unlock" type="button" class="btn btn-accent btn-block" style="padding: 14px; font-size: 1rem; font-weight: 600;">
+        ✨ Buka Segel Kapsul Sekarang (+15 XP)
+      </button>
+    `;
+
+    els.viewCapsuleBody.querySelector('#btn-trigger-unlock').addEventListener('click', async () => {
+      await handleDoUnlock(c.id);
+    });
+  } else if (isUnlocked) {
+    // Unlocked and revealed!
+    els.viewCapsuleBody.innerHTML = `
+      <div class="capsule-meta-row" style="display: flex; gap: 8px; margin-bottom: 12px; font-size: 0.82rem; color: var(--ink-secondary); flex-wrap: wrap;">
+        <span>Kategori: <strong>${escapeHtml(c.category)}</strong></span> •
+        <span>Mood: <strong>${escapeHtml(c.moodTag)}</strong></span> •
+        <span>Dibuka: <strong>${formatDateTime(c.unlockedAt)}</strong></span>
+      </div>
+
+      ${c.companionNote ? `<p class="capsule-companion-quote" style="margin-bottom: 14px;">"${escapeHtml(c.companionNote)}"</p>` : ''}
+
+      <div class="parchment-letter">${escapeHtml(c.content || '(Surat kosong)')}</div>
+
+      <div class="reflection-box" style="margin-top: 20px; padding: 16px; background: var(--bg-soft); border-radius: var(--radius-md); border: 1px solid var(--border-hairline);">
+        <h4 style="margin: 0 0 8px; font-size: 0.95rem;">Catatan Refleksi Masa Depan:</h4>
+        <p id="reflection-display-text" class="panel-sub" style="font-style: italic; margin-bottom: 10px;">
+          ${c.reflectionNote ? `"${escapeHtml(c.reflectionNote)}"` : 'Belum ada catatan refleksi yang ditulis.'}
+        </p>
+        <form id="reflection-form" style="display: flex; gap: 8px; margin-top: 8px;">
+          <input id="reflection-input" type="text" placeholder="Tulis bagaimana perasaan atau pencapaianmu setelah membaca kembali surat ini..." maxlength="1000" style="flex: 1; padding: 8px 12px; border: 1px solid var(--border-hairline); border-radius: var(--radius-sm);" required>
+          <button type="submit" class="btn btn-primary btn-sm">Simpan Refleksi</button>
+        </form>
+      </div>
+
+      <div style="margin-top: 20px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
+        <button id="btn-share-capsule-lounge" type="button" class="btn btn-accent btn-sm" ${c.isMilestoneShared ? 'disabled' : ''}>
+          ${c.isMilestoneShared ? '✓ Sudah Dibagikan ke Lounge' : '📢 Bagikan Momen ke Live Lounge'}
+        </button>
+        <span class="panel-sub" style="font-size: 0.8rem;">Dibuat: ${formatDateTime(c.createdAt)}</span>
+      </div>
+    `;
+
+    const refForm = els.viewCapsuleBody.querySelector('#reflection-form');
+    refForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const text = els.viewCapsuleBody.querySelector('#reflection-input').value.trim();
+      if (!text) return;
+      await handleSaveReflection(c.id, text);
+    });
+
+    const shareBtn = els.viewCapsuleBody.querySelector('#btn-share-capsule-lounge');
+    if (shareBtn && !c.isMilestoneShared) {
+      shareBtn.addEventListener('click', async () => {
+        await handleShareCapsuleToLounge(c.id);
+      });
+    }
+  } else {
+    // Sealed and locked
+    els.viewCapsuleBody.innerHTML = `
+      <div class="capsule-timelock-box" style="margin-bottom: 16px;">
+        <span class="timelock-label">Terkunci Hingga</span>
+        <span class="timelock-time">${formatDateTime(c.unlocksAt)}</span>
+      </div>
+
+      <div class="companion-witness-box">
+        <div class="witness-header">
+          <span class="witness-icon">📜</span>
+          <span>Catatan Saksi Segel:</span>
+        </div>
+        <p class="witness-preview">"${escapeHtml(c.companionNote || '')}"</p>
+      </div>
+
+      <div class="panel" style="padding: 20px; text-align: center; background: var(--bg-soft); margin-top: 16px;">
+        <div style="font-size: 1.8rem; margin-bottom: 8px;">🔒</div>
+        <h4>Isi Surat Terproteksi Server</h4>
+        <p class="panel-sub" style="font-size: 0.85rem; max-width: 420px; margin: 4px auto 0;">
+          Teks surat dirahasiakan di database dan tidak akan dikirimkan ke peramban sampai jam server melewati waktu buka.
+        </p>
+      </div>
+    `;
+  }
+
+  if (typeof els.modalViewCapsule.showModal === 'function') {
+    els.modalViewCapsule.showModal();
+  }
+}
+
+async function handleDoUnlock(capsuleId) {
+  try {
+    const data = await api(`/api/capsules/${capsuleId}/unlock`, { method: 'POST' });
+    if (data.companion) {
+      state.companion = data.companion;
+      renderCompanion();
+    }
+    await loadCapsules();
+    showToast(data.celebrationMessage || 'Segel berhasil dibuka! +15 Bond XP', 'success');
+    openCapsuleModal(capsuleId);
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+async function handleSaveReflection(capsuleId, reflectionNote) {
+  try {
+    const data = await api(`/api/capsules/${capsuleId}/reflect`, {
+      method: 'POST',
+      body: { reflectionNote }
+    });
+    await loadCapsules();
+    showToast('Catatan refleksi berhasil disimpan!', 'success');
+    openCapsuleModal(capsuleId);
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+async function handleShareCapsuleToLounge(capsuleId) {
+  try {
+    const data = await api(`/api/capsules/${capsuleId}/share-lounge`, { method: 'POST' });
+    if (data.loungeEvent) {
+      upsertLoungeEvent(data.loungeEvent);
+    }
+    await loadCapsules();
+    showToast('Momen pembukaan kapsul telah dibagikan ke Live Lounge!', 'success');
+    openCapsuleModal(capsuleId);
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+async function handleDeleteCapsule(capsuleId) {
+  if (!confirm('Apakah kamu yakin ingin menghapus kapsul waktu ini?')) return;
+  try {
+    await api(`/api/capsules/${capsuleId}`, { method: 'DELETE' });
+    if (typeof els.modalViewCapsule.close === 'function') {
+      els.modalViewCapsule.close();
+    }
+    await loadCapsules();
+    showToast('Kapsul waktu berhasil dihapus.', 'info');
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
 // Wire listeners
 els.tabLogin.addEventListener('click', () => switchAuthTab('login'));
 els.tabRegister.addEventListener('click', () => switchAuthTab('register'));
@@ -759,6 +1270,49 @@ els.focusStartForm.addEventListener('submit', handleStartFocus);
 els.focusCompleteBtn.addEventListener('click', handleCompleteFocus);
 els.focusCancelBtn.addEventListener('click', handleCancelFocus);
 els.cheerForm.addEventListener('submit', handleSendCheer);
+
+// Capsule Vault listeners
+if (els.openSealModalBtn) {
+  els.openSealModalBtn.addEventListener('click', openSealModal);
+}
+if (els.closeSealModalBtn) {
+  els.closeSealModalBtn.addEventListener('click', closeSealModal);
+}
+if (els.cancelSealBtn) {
+  els.cancelSealBtn.addEventListener('click', closeSealModal);
+}
+if (els.sealForm) {
+  els.sealForm.addEventListener('submit', handleSealSubmit);
+}
+if (els.closeViewModalBtn) {
+  els.closeViewModalBtn.addEventListener('click', () => {
+    if (typeof els.modalViewCapsule.close === 'function') {
+      els.modalViewCapsule.close();
+    }
+  });
+}
+if (els.sealCategorySelect) {
+  els.sealCategorySelect.addEventListener('change', updateSealWitnessPreview);
+}
+if (els.sealTitleInput) {
+  els.sealTitleInput.addEventListener('input', updateSealWitnessPreview);
+}
+
+for (const btn of els.sealPresetBtns) {
+  btn.addEventListener('click', () => {
+    for (const b of els.sealPresetBtns) b.classList.remove('is-active');
+    btn.classList.add('is-active');
+    state.selectedSealMinutes = btn.dataset.minutes;
+    els.sealCustomTimeGroup.hidden = btn.dataset.minutes !== 'custom';
+  });
+}
+
+for (const btn of els.capsuleFilterBtns) {
+  btn.addEventListener('click', () => {
+    state.capsuleFilter = btn.dataset.filter;
+    renderCapsules();
+  });
+}
 
 // Bootstrap session
 (async function init() {
