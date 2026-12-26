@@ -1,9 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import pg from 'pg';
-
-const { Pool } = pg;
 
 export const SQLITE_SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS users (
@@ -71,10 +68,27 @@ CREATE TABLE IF NOT EXISTS lounge_events (
   created_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS time_capsules (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  content TEXT NOT NULL,
+  persona TEXT NOT NULL DEFAULT 'sora',
+  seal_style TEXT NOT NULL DEFAULT 'amber',
+  status TEXT NOT NULL CHECK(status IN ('sealed', 'unlocked', 'archived')),
+  sealed_at TEXT NOT NULL,
+  unlocks_at TEXT NOT NULL,
+  unlocked_at TEXT,
+  reflection_reply TEXT,
+  created_at TEXT NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_messages_user_id ON messages(user_id, id);
 CREATE INDEX IF NOT EXISTS idx_memories_user_id ON memories(user_id, id);
 CREATE INDEX IF NOT EXISTS idx_focus_user_status ON focus_sessions(user_id, status);
 CREATE INDEX IF NOT EXISTS idx_lounge_events_id ON lounge_events(id DESC);
+CREATE INDEX IF NOT EXISTS idx_capsules_user_status ON time_capsules(user_id, status);
+CREATE INDEX IF NOT EXISTS idx_capsules_unlocks_at ON time_capsules(unlocks_at);
 `;
 
 export const POSTGRES_SCHEMA_SQL = `
@@ -143,10 +157,27 @@ CREATE TABLE IF NOT EXISTS lounge_events (
   created_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS time_capsules (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  content TEXT NOT NULL,
+  persona TEXT NOT NULL DEFAULT 'sora',
+  seal_style TEXT NOT NULL DEFAULT 'amber',
+  status TEXT NOT NULL CHECK(status IN ('sealed', 'unlocked', 'archived')),
+  sealed_at TEXT NOT NULL,
+  unlocks_at TEXT NOT NULL,
+  unlocked_at TEXT,
+  reflection_reply TEXT,
+  created_at TEXT NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_messages_user_id ON messages(user_id, id);
 CREATE INDEX IF NOT EXISTS idx_memories_user_id ON memories(user_id, id);
 CREATE INDEX IF NOT EXISTS idx_focus_user_status ON focus_sessions(user_id, status);
 CREATE INDEX IF NOT EXISTS idx_lounge_events_id ON lounge_events(id DESC);
+CREATE INDEX IF NOT EXISTS idx_capsules_user_status ON time_capsules(user_id, status);
+CREATE INDEX IF NOT EXISTS idx_capsules_unlocks_at ON time_capsules(unlocks_at);
 `;
 
 export function convertPlaceholdersToPg(sql) {
@@ -341,6 +372,8 @@ export async function openDatabase(options = {}) {
 
   let adapter;
   if (usePostgres) {
+    const pg = (await import('pg')).default;
+    const { Pool } = pg;
     const config = buildPgPoolConfig(resolvedDatabaseUrl, env);
     const pool = new Pool(config);
     adapter = createPostgresAdapter(pool);

@@ -14,7 +14,11 @@ const state = {
   loungeEvents: [],
   onlineCount: 0,
   sse: null,
-  activeView: 'studio'
+  activeView: 'studio',
+  capsules: [],
+  selectedCapsuleFilter: 'all',
+  selectedSealSec: 300,
+  capsuleTicker: null
 };
 
 const els = {
@@ -33,10 +37,12 @@ const els = {
   topbarOnlineCount: document.getElementById('topbar-online-count'),
   loungeOnlineCount: document.getElementById('lounge-online-count'),
   navMemoryCount: document.getElementById('nav-memory-count'),
+  navCapsuleCount: document.getElementById('nav-capsule-count'),
   navLinks: document.querySelectorAll('.nav-link'),
   views: {
     studio: document.getElementById('view-studio'),
     memory: document.getElementById('view-memory'),
+    capsules: document.getElementById('view-capsules'),
     lounge: document.getElementById('view-lounge')
   },
   companionAvatar: document.getElementById('companion-avatar'),
@@ -72,7 +78,24 @@ const els = {
   memoryList: document.getElementById('memory-list'),
   cheerForm: document.getElementById('cheer-form'),
   cheerInput: document.getElementById('cheer-input'),
-  loungeFeed: document.getElementById('lounge-feed')
+  loungeFeed: document.getElementById('lounge-feed'),
+  openSealModalBtn: document.getElementById('open-seal-modal-btn'),
+  sealModal: document.getElementById('seal-modal'),
+  closeSealModalBtn: document.getElementById('close-seal-modal-btn'),
+  cancelSealBtn: document.getElementById('cancel-seal-btn'),
+  sealCapsuleForm: document.getElementById('seal-capsule-form'),
+  sealTitleInput: document.getElementById('seal-title-input'),
+  sealPersonaSelect: document.getElementById('seal-persona-select'),
+  sealStyleSelect: document.getElementById('seal-style-select'),
+  sealContentInput: document.getElementById('seal-content-input'),
+  durationPresets: document.querySelectorAll('.duration-preset'),
+  capsulesGrid: document.getElementById('capsules-grid'),
+  filterAllBtn: document.getElementById('filter-all-btn'),
+  filterSealedBtn: document.getElementById('filter-sealed-btn'),
+  filterUnlockedBtn: document.getElementById('filter-unlocked-btn'),
+  capsuleFilterCountAll: document.getElementById('capsule-filter-count-all'),
+  capsuleFilterCountSealed: document.getElementById('capsule-filter-count-sealed'),
+  capsuleFilterCountUnlocked: document.getElementById('capsule-filter-count-unlocked')
 };
 
 function showToast(message, type = 'info') {
@@ -152,6 +175,9 @@ function switchView(viewName) {
   }
   for (const link of els.navLinks) {
     link.classList.toggle('is-active', link.dataset.view === viewName);
+  }
+  if (viewName === 'capsules') {
+    loadCapsules();
   }
 }
 
@@ -443,10 +469,11 @@ function disconnectLoungeStream() {
 }
 
 async function loadWorkspace() {
-  const [compData, focusData, loungeData] = await Promise.all([
+  const [compData, focusData, loungeData, capsuleData] = await Promise.all([
     api('/api/companion/state'),
     api('/api/focus/state'),
-    api('/api/lounge/events')
+    api('/api/lounge/events'),
+    api('/api/capsules').catch(() => ({ capsules: [] }))
   ]);
 
   state.companion = compData.companion;
@@ -463,18 +490,25 @@ async function loadWorkspace() {
   state.loungeEvents = loungeData.events || [];
   state.onlineCount = Number(loungeData.onlineCount || 0);
 
+  state.capsules = capsuleData.capsules || [];
+
   els.userDisplayLabel.textContent = state.user.displayName;
   renderCompanion();
   renderMessages();
   renderMemories();
   renderFocus();
   renderLounge();
+  renderCapsules();
   connectLoungeStream();
 }
 
 function showAuthGate() {
   disconnectLoungeStream();
   stopTimerTick();
+  if (state.capsuleTicker) {
+    clearInterval(state.capsuleTicker);
+    state.capsuleTicker = null;
+  }
   state.user = null;
   els.appShell.hidden = true;
   els.authGate.hidden = false;
@@ -752,6 +786,364 @@ for (const btn of els.presetBtns) {
     renderFocus();
   });
 }
+
+// ==========================================
+// CAPSULE VAULT (Kapsul Waktu & Refleksi)
+// ==========================================
+function formatCountdownText(remainingSec) {
+  if (remainingSec <= 0) return 'Siap Dibuka!';
+  const hours = Math.floor(remainingSec / 3600);
+  const mins = Math.floor((remainingSec % 3600) / 60);
+  const secs = remainingSec % 60;
+  if (hours > 0) {
+    return `${hours}j ${mins}m ${secs}d`;
+  }
+  return `${mins}m ${secs}d`;
+}
+
+async function loadCapsules() {
+  try {
+    const data = await api('/api/capsules');
+    state.capsules = data.capsules || [];
+    renderCapsules();
+  } catch (err) {
+    console.error('Failed to load capsules', err);
+  }
+}
+
+function startCapsuleCountdownTicker() {
+  if (state.capsuleTicker) return;
+  state.capsuleTicker = setInterval(() => {
+    let hasActiveCountdowns = false;
+    for (const c of state.capsules) {
+      if (c.status === 'sealed' && c.remainingSec > 0) {
+        c.remainingSec = Math.max(0, c.remainingSec - 1);
+        if (c.remainingSec === 0) {
+          c.canUnlock = true;
+          c.isLocked = false;
+        }
+        hasActiveCountdowns = true;
+      }
+    }
+    if (hasActiveCountdowns && state.activeView === 'capsules') {
+      renderCapsules(false);
+    }
+  }, 1000);
+}
+
+function renderCapsules(resetCounts = true) {
+  startCapsuleCountdownTicker();
+
+  const total = state.capsules.length;
+  const sealedCount = state.capsules.filter((c) => c.status === 'sealed').length;
+  const unlockedCount = state.capsules.filter((c) => c.status !== 'sealed').length;
+
+  if (els.navCapsuleCount) els.navCapsuleCount.textContent = total;
+  if (els.capsuleFilterCountAll) els.capsuleFilterCountAll.textContent = total;
+  if (els.capsuleFilterCountSealed) els.capsuleFilterCountSealed.textContent = sealedCount;
+  if (els.capsuleFilterCountUnlocked) els.capsuleFilterCountUnlocked.textContent = unlockedCount;
+
+  if (!els.capsulesGrid) return;
+
+  const filtered = state.capsules.filter((c) => {
+    if (state.selectedCapsuleFilter === 'sealed') return c.status === 'sealed';
+    if (state.selectedCapsuleFilter === 'unlocked') return c.status !== 'sealed';
+    return true;
+  });
+
+  els.capsulesGrid.innerHTML = '';
+
+  if (filtered.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'empty-capsules-box';
+    const h3 = document.createElement('h3');
+    h3.textContent = 'Belum Ada Kapsul Waktu';
+    const p = document.createElement('p');
+    p.textContent =
+      state.selectedCapsuleFilter === 'all'
+        ? 'Kamu belum memiliki kapsul waktu yang disegel. Segel surat pertamamu untuk dibuka di masa depan!'
+        : `Tidak ada kapsul dengan status "${state.selectedCapsuleFilter}".`;
+    empty.appendChild(h3);
+    empty.appendChild(p);
+
+    if (state.selectedCapsuleFilter === 'all') {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn btn-primary';
+      btn.textContent = '+ Segel Kapsul Sekarang';
+      btn.addEventListener('click', openSealModal);
+      empty.appendChild(btn);
+    }
+    els.capsulesGrid.appendChild(empty);
+    return;
+  }
+
+  for (const c of filtered) {
+    const card = document.createElement('article');
+    card.className = `capsule-card seal-${c.sealStyle || 'amber'}`;
+
+    // Header
+    const header = document.createElement('header');
+    header.className = 'capsule-header';
+
+    const titles = document.createElement('div');
+    titles.className = 'capsule-titles';
+
+    const h3 = document.createElement('h3');
+    h3.className = 'capsule-title';
+    h3.textContent = c.title;
+
+    const metaRow = document.createElement('div');
+    metaRow.className = 'capsule-meta-row';
+
+    const personaBadge = document.createElement('span');
+    personaBadge.className = 'persona-tag';
+    personaBadge.textContent =
+      c.persona === 'self'
+        ? '👤 Diri Sendiri'
+        : `🌸 ${c.persona.charAt(0).toUpperCase() + c.persona.slice(1)}`;
+
+    const dateSpan = document.createElement('span');
+    dateSpan.textContent = `Disegel: ${new Date(c.sealedAt).toLocaleDateString('id-ID', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric'
+    })}`;
+
+    metaRow.appendChild(personaBadge);
+    metaRow.appendChild(dateSpan);
+    titles.appendChild(h3);
+    titles.appendChild(metaRow);
+
+    const waxBadge = document.createElement('div');
+    waxBadge.className = `wax-seal-badge seal-${c.sealStyle || 'amber'}`;
+    waxBadge.textContent = (c.title || 'P').charAt(0).toUpperCase();
+    waxBadge.title = `Segel Lilin: ${c.sealStyle}`;
+
+    header.appendChild(titles);
+    header.appendChild(waxBadge);
+    card.appendChild(header);
+
+    // Status / Time section
+    if (c.status === 'sealed') {
+      const timeBox = document.createElement('div');
+      timeBox.className = 'capsule-time-box';
+
+      const countdown = document.createElement('span');
+      countdown.className = `capsule-countdown ${c.canUnlock ? 'is-ready' : ''}`;
+      countdown.textContent = c.canUnlock
+        ? '✨ Waktu Buka Telah Tiba!'
+        : `⏳ Terkunci: ${formatCountdownText(c.remainingSec)}`;
+
+      const sub = document.createElement('span');
+      sub.className = 'capsule-time-sub';
+      sub.textContent = c.canUnlock
+        ? 'Segel lilin siap dibuka untuk membaca isi surat dan pesan companion.'
+        : `Tersimpan aman di server hingga ${new Date(c.unlocksAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}`;
+
+      timeBox.appendChild(countdown);
+      timeBox.appendChild(sub);
+      card.appendChild(timeBox);
+    } else {
+      // Unlocked or Archived: Show Revealed Content
+      if (c.content) {
+        const letter = document.createElement('div');
+        letter.className = 'capsule-letter-body';
+        letter.textContent = c.content;
+        card.appendChild(letter);
+      }
+
+      // Companion reflection card
+      if (c.reflectionReply) {
+        const refCard = document.createElement('div');
+        refCard.className = 'companion-reflection-card';
+
+        const refHeader = document.createElement('div');
+        refHeader.className = 'companion-reflection-header';
+
+        const pName = c.persona === 'self' ? 'sora' : c.persona;
+        const refAvatar = document.createElement('img');
+        refAvatar.className = 'reflection-avatar';
+        refAvatar.src = `/assets/companion-${pName}.png`;
+        refAvatar.alt = pName;
+
+        const refTitle = document.createElement('strong');
+        refTitle.className = 'reflection-name';
+        refTitle.textContent = `Refleksi dari ${pName.charAt(0).toUpperCase() + pName.slice(1)}`;
+
+        refHeader.appendChild(refAvatar);
+        refHeader.appendChild(refTitle);
+
+        const refText = document.createElement('p');
+        refText.className = 'reflection-text';
+        refText.textContent = `"${c.reflectionReply}"`;
+
+        refCard.appendChild(refHeader);
+        refCard.appendChild(refText);
+        card.appendChild(refCard);
+      }
+    }
+
+    // Actions
+    const actions = document.createElement('div');
+    actions.className = 'capsule-actions';
+
+    if (c.status === 'sealed') {
+      if (c.canUnlock) {
+        const unlockBtn = document.createElement('button');
+        unlockBtn.type = 'button';
+        unlockBtn.className = 'btn btn-unlock';
+        unlockBtn.textContent = '🔓 Buka Segel Sekarang (+20 XP)';
+        unlockBtn.addEventListener('click', () => handleUnlockCapsule(c.id));
+        actions.appendChild(unlockBtn);
+      } else {
+        const lockedNotice = document.createElement('span');
+        lockedNotice.className = 'mono-stat';
+        lockedNotice.textContent = '🔒 Isi rahasia terkunci di server';
+        actions.appendChild(lockedNotice);
+      }
+    } else {
+      const statusTag = document.createElement('span');
+      statusTag.className = 'state-tag';
+      statusTag.textContent = c.status === 'archived' ? 'Diarsipkan' : 'Terbuka';
+      actions.appendChild(statusTag);
+    }
+
+    const rightActions = document.createElement('div');
+    rightActions.className = 'capsule-actions-right';
+
+    if (c.status === 'unlocked') {
+      const archiveBtn = document.createElement('button');
+      archiveBtn.type = 'button';
+      archiveBtn.className = 'btn btn-ghost btn-sm';
+      archiveBtn.textContent = 'Arsipkan';
+      archiveBtn.title = 'Pindahkan ke arsip';
+      archiveBtn.addEventListener('click', () => handleArchiveCapsule(c.id));
+      rightActions.appendChild(archiveBtn);
+    }
+
+    const deleteBtn = document.createElement('button');
+    deleteBtn.type = 'button';
+    deleteBtn.className = 'btn btn-ghost btn-sm';
+    deleteBtn.textContent = 'Hapus';
+    deleteBtn.title = 'Hapus kapsul waktu';
+    deleteBtn.addEventListener('click', () => handleDeleteCapsule(c.id));
+    rightActions.appendChild(deleteBtn);
+
+    actions.appendChild(rightActions);
+    card.appendChild(actions);
+
+    els.capsulesGrid.appendChild(card);
+  }
+}
+
+function openSealModal() {
+  if (els.sealModal) {
+    els.sealModal.hidden = false;
+    els.sealTitleInput.focus();
+  }
+}
+
+function closeSealModal() {
+  if (els.sealModal) {
+    els.sealModal.hidden = true;
+    els.sealCapsuleForm.reset();
+    state.selectedSealSec = 300;
+    for (const b of els.durationPresets) {
+      b.classList.toggle('is-active', Number(b.dataset.sec) === 300);
+    }
+  }
+}
+
+async function handleSealSubmit(e) {
+  e.preventDefault();
+  const title = els.sealTitleInput.value.trim();
+  const content = els.sealContentInput.value.trim();
+  const persona = els.sealPersonaSelect.value;
+  const sealStyle = els.sealStyleSelect.value;
+
+  if (!title || !content) return;
+
+  try {
+    await api('/api/capsules/seal', {
+      method: 'POST',
+      body: {
+        title,
+        content,
+        persona,
+        sealStyle,
+        unlockInSec: state.selectedSealSec
+      }
+    });
+
+    closeSealModal();
+    showToast('Kapsul waktu berhasil disegel lilin!', 'success');
+    await loadCapsules();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+async function handleUnlockCapsule(id) {
+  try {
+    const data = await api(`/api/capsules/${id}/unlock`, { method: 'POST' });
+    showToast(`Segel dibuka! +${data.awardedXp} Reflection XP`, 'success');
+    if (data.companion) {
+      state.companion = data.companion;
+      renderCompanion();
+    }
+    await loadCapsules();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+async function handleArchiveCapsule(id) {
+  try {
+    await api(`/api/capsules/${id}/archive`, { method: 'POST' });
+    showToast('Kapsul berhasil diarsipkan.', 'info');
+    await loadCapsules();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+async function handleDeleteCapsule(id) {
+  if (!confirm('Yakin ingin menghapus kapsul waktu ini secara permanen?')) return;
+  try {
+    await api(`/api/capsules/${id}`, { method: 'DELETE' });
+    showToast('Kapsul waktu dihapus.', 'info');
+    await loadCapsules();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+if (els.openSealModalBtn) els.openSealModalBtn.addEventListener('click', openSealModal);
+if (els.closeSealModalBtn) els.closeSealModalBtn.addEventListener('click', closeSealModal);
+if (els.cancelSealBtn) els.cancelSealBtn.addEventListener('click', closeSealModal);
+if (els.sealCapsuleForm) els.sealCapsuleForm.addEventListener('submit', handleSealSubmit);
+
+for (const b of els.durationPresets) {
+  b.addEventListener('click', () => {
+    state.selectedSealSec = Number(b.dataset.sec);
+    for (const other of els.durationPresets) {
+      other.classList.toggle('is-active', other === b);
+    }
+  });
+}
+
+function setCapsuleFilter(filter) {
+  state.selectedCapsuleFilter = filter;
+  if (els.filterAllBtn) els.filterAllBtn.classList.toggle('is-active', filter === 'all');
+  if (els.filterSealedBtn) els.filterSealedBtn.classList.toggle('is-active', filter === 'sealed');
+  if (els.filterUnlockedBtn) els.filterUnlockedBtn.classList.toggle('is-active', filter === 'unlocked');
+  renderCapsules();
+}
+
+if (els.filterAllBtn) els.filterAllBtn.addEventListener('click', () => setCapsuleFilter('all'));
+if (els.filterSealedBtn) els.filterSealedBtn.addEventListener('click', () => setCapsuleFilter('sealed'));
+if (els.filterUnlockedBtn) els.filterUnlockedBtn.addEventListener('click', () => setCapsuleFilter('unlocked'));
 
 els.chatForm.addEventListener('submit', handleChatSubmit);
 els.memoryForm.addEventListener('submit', handleAddMemory);

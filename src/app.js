@@ -8,6 +8,7 @@ import { handleAuthRoutes } from './modules/auth/routes.js';
 import { handleCompanionRoutes } from './modules/companion/routes.js';
 import { handleFocusRoutes } from './modules/focus/routes.js';
 import { handleLoungeRoutes } from './modules/lounge/routes.js';
+import { handleCapsulesRoutes } from './modules/capsules/routes.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -44,6 +45,7 @@ export async function createApp({
         if (await handleCompanionRoutes(ctx)) return;
         if (await handleFocusRoutes(ctx)) return;
         if (await handleLoungeRoutes(ctx)) return;
+        if (await handleCapsulesRoutes(ctx)) return;
 
         sendError(res, 404, 'Endpoint API tidak ditemukan.');
         return;

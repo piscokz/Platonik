@@ -124,6 +124,9 @@
           <button id="nav-memory" class="nav-link" type="button" data-view="memory">
             Memori <span id="nav-memory-count" class="nav-count">0</span>
           </button>
+          <button id="nav-capsules" class="nav-link" type="button" data-view="capsules">
+            Kapsul Waktu <span id="nav-capsule-count" class="nav-count">0</span>
+          </button>
           <button id="nav-lounge" class="nav-link" type="button" data-view="lounge">Live Lounge</button>
         </nav>
 
@@ -293,6 +296,93 @@
         </form>
 
         <ul id="lounge-feed" class="lounge-feed"></ul>
+      </section>
+
+      <!-- VIEW 4: CAPSULE VAULT -->
+      <section id="view-capsules" class="view-section" aria-label="Capsule Vault — Kapsul Waktu &amp; Refleksi" hidden>
+        <div class="section-header">
+          <div>
+            <h2>Capsule Vault</h2>
+            <p class="panel-sub">Segel surat refleksi, target, atau komitmen masa depanmu dengan proteksi waktu otoritatif di sisi server. Jam server tidak dapat dimanipulasi.</p>
+          </div>
+          <button id="open-seal-modal-btn" type="button" class="btn btn-primary">
+            + Segel Kapsul Baru
+          </button>
+        </div>
+
+        <div class="capsules-filter-bar">
+          <div class="filter-chips" role="group" aria-label="Filter status kapsul">
+            <button id="filter-all-btn" type="button" class="filter-chip is-active" data-filter="all">Semua (<span id="capsule-filter-count-all">0</span>)</button>
+            <button id="filter-sealed-btn" type="button" class="filter-chip" data-filter="sealed">Terkunci (<span id="capsule-filter-count-sealed">0</span>)</button>
+            <button id="filter-unlocked-btn" type="button" class="filter-chip" data-filter="unlocked">Terbuka (<span id="capsule-filter-count-unlocked">0</span>)</button>
+          </div>
+        </div>
+
+        <!-- Seal Modal -->
+        <div id="seal-modal" class="modal-backdrop" hidden>
+          <div class="modal-card panel" role="dialog" aria-modal="true" aria-labelledby="seal-modal-title">
+            <header class="modal-header">
+              <div class="modal-title-row">
+                <span class="wax-seal-icon" aria-hidden="true">✦</span>
+                <h3 id="seal-modal-title">Segel Kapsul Waktu Baru</h3>
+              </div>
+              <button id="close-seal-modal-btn" type="button" class="modal-close-btn" aria-label="Tutup form segel">&times;</button>
+            </header>
+            <form id="seal-capsule-form" class="seal-form">
+              <div class="field">
+                <label for="seal-title-input">Judul Surat / Komitmen</label>
+                <input id="seal-title-input" type="text" placeholder="contoh: Target Belajar Arsitektur Cloud &amp; Microservices" maxlength="120" required>
+              </div>
+
+              <div class="seal-form-row">
+                <div class="field">
+                  <label for="seal-persona-select">Companion Penerima</label>
+                  <select id="seal-persona-select">
+                    <option value="sora">Sora (Teman Fokus Tenang)</option>
+                    <option value="kai">Kai (Partner Diskusi Teknis)</option>
+                    <option value="hana">Hana (Penyemangat Kreatif)</option>
+                    <option value="self">Diri Sendiri (Refleksi Personal)</option>
+                  </select>
+                </div>
+
+                <div class="field">
+                  <label for="seal-style-select">Warna Segel Lilin</label>
+                  <select id="seal-style-select">
+                    <option value="amber">Amber Madu (Hangat)</option>
+                    <option value="sage">Sage Forest (Fokus &amp; Alami)</option>
+                    <option value="sakura">Sakura Pink (Lembut &amp; Harapan)</option>
+                    <option value="indigo">Deep Indigo (Malam &amp; Tekad)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="field">
+                <label>Kunci Waktu Hingga</label>
+                <div class="duration-presets" role="group" aria-label="Pilihan durasi kunci">
+                  <button type="button" class="preset-btn duration-preset is-active" data-sec="300">5m Demo</button>
+                  <button type="button" class="preset-btn duration-preset" data-sec="3600">1 Jam</button>
+                  <button type="button" class="preset-btn duration-preset" data-sec="86400">24 Jam</button>
+                  <button type="button" class="preset-btn duration-preset" data-sec="604800">7 Hari</button>
+                  <button type="button" class="preset-btn duration-preset" data-sec="2592000">30 Hari</button>
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="seal-content-input">Isi Surat / Pesan Tersegel</label>
+                <textarea id="seal-content-input" rows="5" placeholder="Tuliskan komitmen atau refleksi yang ingin kamu sampaikan pada dirimu di masa depan. Selama masih terkunci, server menolak mengirimkan teks ini ke browser siapapun..." maxlength="5000" required></textarea>
+                <span class="field-hint">Teks ini disimpan aman di database server dan disembunyikan sampai waktu tiba.</span>
+              </div>
+
+              <div class="modal-actions">
+                <button id="cancel-seal-btn" type="button" class="btn btn-ghost">Batal</button>
+                <button id="submit-seal-btn" type="submit" class="btn btn-primary">Segel Lilin &amp; Kunci</button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <!-- Capsules Grid -->
+        <div id="capsules-grid" class="capsules-grid" aria-live="polite"></div>
       </section>
     </main>
   </div>

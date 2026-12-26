@@ -4,9 +4,9 @@
 
 ## Struktur Repositori
 
-- `src/` — Backend Node.js 22 ESM (`node:http`, `pg` PostgreSQL + `node:sqlite` dual-driver adapter, `node:crypto`, SSE hub, dan modul fitur di `src/modules/`).
+- `src/` — Backend Node.js 22 ESM (`node:http`, `pg` PostgreSQL + `node:sqlite` dual-driver adapter, `node:crypto`, SSE hub, dan modul fitur di `src/modules/` [auth, companion, focus, lounge, capsules]).
 - `public/` — Frontend responsif (HTML5 semantik, Vanilla CSS sistem desain *Warm Japanese Stationery / Café Studio*, dan JavaScript modular).
-- `test/` — Pengujian otomatis menggunakan `node:test` (`test/api.test.js` dan `test/database.test.js`).
+- `test/` — Pengujian otomatis menggunakan `node:test` (`test/api.test.js`, `test/database.test.js`, dan `test/capsules.test.js`).
 - `IDEAS.md` — Daftar ide fitur web Platonik yang dikumpulkan setiap hari beserta status pengerjaan.
 - `docs/schemas/` — Skema arsitektur, kontrak API, dan rancangan database per fitur.
 - `reports/` — Laporan harian hasil pengerjaan dan verifikasi sebelum konfirmasi *push*.
