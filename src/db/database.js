@@ -1,9 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import pg from 'pg';
-
-const { Pool } = pg;
 
 export const SQLITE_SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS users (
@@ -71,10 +68,28 @@ CREATE TABLE IF NOT EXISTS lounge_events (
   created_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS time_capsules (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  category TEXT NOT NULL DEFAULT 'resolusi' CHECK(category IN ('resolusi', 'surat_masa_depan', 'prediksi', 'catatan_rahasia', 'target_karir')),
+  seal_color TEXT NOT NULL DEFAULT 'ruby' CHECK(seal_color IN ('ruby', 'amber', 'emerald', 'sapphire', 'indigo', 'obsidian')),
+  content TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  unlock_at TEXT NOT NULL,
+  is_unsealed INTEGER NOT NULL DEFAULT 0,
+  unsealed_at TEXT,
+  reflection TEXT,
+  companion_reaction TEXT,
+  is_public INTEGER NOT NULL DEFAULT 0
+);
+
 CREATE INDEX IF NOT EXISTS idx_messages_user_id ON messages(user_id, id);
 CREATE INDEX IF NOT EXISTS idx_memories_user_id ON memories(user_id, id);
 CREATE INDEX IF NOT EXISTS idx_focus_user_status ON focus_sessions(user_id, status);
 CREATE INDEX IF NOT EXISTS idx_lounge_events_id ON lounge_events(id DESC);
+CREATE INDEX IF NOT EXISTS idx_capsules_user ON time_capsules(user_id, unlock_at);
+CREATE INDEX IF NOT EXISTS idx_capsules_public ON time_capsules(is_public, unlock_at);
 `;
 
 export const POSTGRES_SCHEMA_SQL = `
@@ -143,10 +158,28 @@ CREATE TABLE IF NOT EXISTS lounge_events (
   created_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS time_capsules (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  category TEXT NOT NULL DEFAULT 'resolusi' CHECK(category IN ('resolusi', 'surat_masa_depan', 'prediksi', 'catatan_rahasia', 'target_karir')),
+  seal_color TEXT NOT NULL DEFAULT 'ruby' CHECK(seal_color IN ('ruby', 'amber', 'emerald', 'sapphire', 'indigo', 'obsidian')),
+  content TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  unlock_at TEXT NOT NULL,
+  is_unsealed INTEGER NOT NULL DEFAULT 0,
+  unsealed_at TEXT,
+  reflection TEXT,
+  companion_reaction TEXT,
+  is_public INTEGER NOT NULL DEFAULT 0
+);
+
 CREATE INDEX IF NOT EXISTS idx_messages_user_id ON messages(user_id, id);
 CREATE INDEX IF NOT EXISTS idx_memories_user_id ON memories(user_id, id);
 CREATE INDEX IF NOT EXISTS idx_focus_user_status ON focus_sessions(user_id, status);
 CREATE INDEX IF NOT EXISTS idx_lounge_events_id ON lounge_events(id DESC);
+CREATE INDEX IF NOT EXISTS idx_capsules_user ON time_capsules(user_id, unlock_at);
+CREATE INDEX IF NOT EXISTS idx_capsules_public ON time_capsules(is_public, unlock_at);
 `;
 
 export function convertPlaceholdersToPg(sql) {
@@ -341,6 +374,8 @@ export async function openDatabase(options = {}) {
 
   let adapter;
   if (usePostgres) {
+    const pgMod = await import('pg');
+    const Pool = pgMod.default?.Pool || pgMod.Pool || pgMod.default;
     const config = buildPgPoolConfig(resolvedDatabaseUrl, env);
     const pool = new Pool(config);
     adapter = createPostgresAdapter(pool);

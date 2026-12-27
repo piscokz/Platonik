@@ -31,3 +31,34 @@ Dokumen ini mencatat daftar ide modul *full-stack* interaktif untuk platform **P
    - **Kategori**: Produktivitas · Otomasi Eksternal
    - **Deskripsi**: Endpoint webhook HTTP `POST` bertoken khusus agar pengguna bisa mengirim tautan artikel, catatan cepat, atau log kebiasaan dari bot Telegram/Discord langsung ke ruang Platonik mereka.
    - **Alasan tidak bisa di GitHub Pages**: GitHub Pages tidak dapat menerima request HTTP `POST`/webhook dari layanan luar maupun memverifikasi signature token secara privat.
+
+---
+
+## 2026-12-27
+
+1. **`[x] Dipilih & Dikerjakan (2026-12-27)` — Capsule Vault (Time-Locked Reflection & Letter Escrow)**
+   - **Kategori**: Produktivitas · Refleksi Emosional · Kripto-Kronologis
+   - **Deskripsi**: Brankas kapsul waktu digital personal dan pertemanan di mana pengguna dapat menyegel surat, resolusi akhir tahun, janji target, atau pesan rahasia yang dikunci secara mutlak di sisi server. Konten pesan sepenuhnya di-redact (`content: null`) oleh server dan tidak dapat diakses siapapun hingga timestamp server melewati batas pembukaan (`unlock_at`). Menyediakan fitur segel warna lilin (*wax seal*), kategori (resolusi, prediksi, surat untuk diri masa depan), refleksi pembukaan (*unseal reflection*), reaksi afeksi dari companion (*Sora/Kai/Hana*), serta status publikasi/berbagi kapsul.
+   - **Alasan tidak bisa di GitHub Pages**: Hosting statis tidak memiliki jam otoritatif server. Pada aplikasi statis murni, manipulasi jam klien (client clock spoofing) atau inspeksi payload JSON di browser dapat dengan mudah membongkar isi kapsul sebelum waktunya. Di Platonik, server bertindak sebagai *escrow* waktu terpercaya: query database memfilter atau meredact pesan secara ketat (`403 Capsule is still time-locked`) hingga jam server (`Date.now() >= unlock_at`) terpenuhi.
+   - **Skema**: [2026-12-27-capsule-vault.md](docs/schemas/2026-12-27-capsule-vault.md)
+
+2. **`[ ] Backlog` — Platonik Ambient Soundscape Mixer & Synchronized Studio**
+   - **Kategori**: Audio/Produktivitas Real-Time · Kolaborasi
+   - **Deskripsi**: Studio audio ambient lo-fi dan suara alam (hujan Kyoto, vinyl kafe, malam Shinjuku) dengan sinkronisasi multi-pengguna via SSE. Pengguna dapat meracik volume layer audio, menyimpan resep preset ke database cloud, dan mendengarkan soundscape yang sama bersama rekan satu sesi fokus.
+   - **Alasan tidak bisa di GitHub Pages**: Membutuhkan sinkronisasi state room audio terpusat di server, persistensi preset racikan ke database lintas sesi/perangkat, dan kontrol otorisasi host room.
+
+3. **`[ ] Backlog` — Webhook Habit & External Log Inbox**
+   - **Kategori**: Produktivitas · Integrasi & Otomasi Eksternal
+   - **Deskripsi**: Endpoint webhook HTTP `POST /api/webhooks/inbox/:token` privat untuk menerima log aktivitas harian, git commits, atau catatan kilat dari bot Telegram, Discord bot, atau GitHub Actions langsung ke timeline dan memori companion pengguna.
+   - **Alasan tidak bisa di GitHub Pages**: GitHub Pages murni statis, tidak mampu mendengarkan atau memproses request HTTP `POST` dari webhook eksternal, tidak dapat memverifikasi *secret signature*, dan tidak memiliki database untuk menyimpan log payload.
+
+4. **`[ ] Backlog` — Platonik Arena (Live Multiplayer Trivia & Fast Buzzer)**
+   - **Kategori**: Komunitas Interaktif · Game Edukasi
+   - **Deskripsi**: Arena kuis interaktif real-time dengan sistem ruang tanding, timer per soal berbasis milidetik server, tombol buzzer kompetitif, dan kalkulasi skor anti-cheat.
+   - **Alasan tidak bisa di GitHub Pages**: Seluruh kunci jawaban, validasi timestamp respon jawaban, dan skor harus dihitung di backend terpercaya agar tidak bisa dicurangi melalui DevTools.
+
+5. **`[ ] Backlog` — Smart Habit Tracker with Companion Streak Protection**
+   - **Kategori**: Kebiasaan Harian · Gamifikasi & Companion
+   - **Deskripsi**: Pelacak kebiasaan harian dengan validasi rentang waktu server, kalkulasi streak otomatis berbasis timezone pengguna, serta mekanisme "Companion Streak Freeze/Rescue" di mana companion memberikan tantangan mini refleksi untuk menyelamatkan streak yang terancam putus.
+   - **Alasan tidak bisa di GitHub Pages**: Membutuhkan logika reset harian berbasis cron/server timezone, database transaksional untuk streak history, dan kalkulasi status streak yang terisolasi dari manipulasi waktu lokal klien.
+

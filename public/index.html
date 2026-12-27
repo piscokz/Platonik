@@ -64,6 +64,10 @@
             <dt>Live Lounge SSE</dt>
             <dd>Milestone &amp; pesan semangat mengalir real-time.</dd>
           </div>
+          <div>
+            <dt>Kapsul Waktu Terkunci</dt>
+            <dd>Time-lock otoritatif jam server anti-spoofing.</dd>
+          </div>
         </dl>
       </div>
 
@@ -123,6 +127,9 @@
           <button id="nav-studio" class="nav-link is-active" type="button" data-view="studio">Companion &amp; Fokus</button>
           <button id="nav-memory" class="nav-link" type="button" data-view="memory">
             Memori <span id="nav-memory-count" class="nav-count">0</span>
+          </button>
+          <button id="nav-capsules" class="nav-link" type="button" data-view="capsules">
+            Kapsul Waktu <span id="nav-capsules-count" class="nav-count">0</span>
           </button>
           <button id="nav-lounge" class="nav-link" type="button" data-view="lounge">Live Lounge</button>
         </nav>
@@ -271,6 +278,149 @@
         </form>
 
         <div id="memory-list" class="memory-grid"></div>
+      </section>
+
+      <!-- VIEW 4: CAPSULE VAULT -->
+      <section id="view-capsules" class="view-section" aria-label="Brankas Kapsul Waktu" hidden>
+        <div class="section-header">
+          <div>
+            <h2>Brankas Kapsul Waktu (Time-Locked Vault)</h2>
+            <p class="panel-sub">Segel resolusi, janji target, dan surat rahasia untuk dirimu di masa depan. Kunci waktu ditegakkan langsung oleh jam server (anti-spoofing).</p>
+          </div>
+          <div class="capsule-stats-strip">
+            <span class="capsule-stat-badge stat-locked">
+              <strong id="capsules-locked-count">0</strong> Tersegel
+            </span>
+            <span class="capsule-stat-badge stat-ready">
+              <strong id="capsules-ready-count">0</strong> Siap Dibuka
+            </span>
+            <span class="capsule-stat-badge stat-unsealed">
+              <strong id="capsules-unsealed-count">0</strong> Terbuka
+            </span>
+          </div>
+        </div>
+
+        <div class="capsules-layout">
+          <!-- Creation Panel -->
+          <article class="panel capsule-create-panel">
+            <h3 class="panel-title">Segel Kapsul Baru</h3>
+            <p class="panel-sub">Tulis pesan refleksi. Isi surat akan dikunci dan diredact di server hingga batas waktu tiba.</p>
+
+            <form id="capsule-create-form" class="capsule-form">
+              <div class="field">
+                <label for="capsule-title">Judul Kapsul / Resolusi</label>
+                <input id="capsule-title" type="text" placeholder="contoh: Resolusi 2027 atau Surat untuk Diriku" maxlength="120" required>
+              </div>
+
+              <div class="capsule-meta-grid">
+                <div class="field">
+                  <label for="capsule-category">Kategori</label>
+                  <select id="capsule-category">
+                    <option value="resolusi">Resolusi Target</option>
+                    <option value="surat_masa_depan">Surat Diri Masa Depan</option>
+                    <option value="prediksi">Prediksi Pribadi</option>
+                    <option value="catatan_rahasia">Catatan Rahasia</option>
+                    <option value="target_karir">Target Karir / Proyek</option>
+                  </select>
+                </div>
+
+                <div class="field">
+                  <label>Segel Lilin (Wax Seal)</label>
+                  <div id="wax-picker" class="wax-seal-picker" role="radiogroup" aria-label="Pilih warna segel lilin">
+                    <button type="button" class="wax-chip is-active" data-color="ruby" title="Ruby (Merah Klasik)"><span class="seal-dot ruby"></span> Ruby</button>
+                    <button type="button" class="wax-chip" data-color="amber" title="Amber (Emas Hangat)"><span class="seal-dot amber"></span> Amber</button>
+                    <button type="button" class="wax-chip" data-color="emerald" title="Emerald (Hijau Hutan)"><span class="seal-dot emerald"></span> Emerald</button>
+                    <button type="button" class="wax-chip" data-color="sapphire" title="Sapphire (Biru Laut)"><span class="seal-dot sapphire"></span> Sapphire</button>
+                    <button type="button" class="wax-chip" data-color="indigo" title="Indigo (Ungu Tenang)"><span class="seal-dot indigo"></span> Indigo</button>
+                    <button type="button" class="wax-chip" data-color="obsidian" title="Obsidian (Hitam Elegan)"><span class="seal-dot obsidian"></span> Obsidian</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="field">
+                <label>Waktu Kunci Pembukaan (Time Lock Server)</label>
+                <div id="unlock-presets" class="unlock-presets" role="group" aria-label="Preset durasi">
+                  <button type="button" class="capsule-preset is-active" data-duration="15">Demo (15 detik)</button>
+                  <button type="button" class="capsule-preset" data-duration="3600">1 Jam</button>
+                  <button type="button" class="capsule-preset" data-duration="86400">1 Hari</button>
+                  <button type="button" class="capsule-preset" data-target="2027-01-01T00:00:00+07:00">Tahun Baru 2027</button>
+                  <button type="button" class="capsule-preset" data-custom="true">Kustom</button>
+                </div>
+                <div id="capsule-custom-date-container" class="custom-date-row" hidden>
+                  <input id="capsule-custom-date" type="datetime-local" class="custom-date-input">
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="capsule-content">Isi Surat / Pesan Segel</label>
+                <textarea id="capsule-content" rows="4" placeholder="Tuliskan kata hatimu, komitmen target, atau pertanyaan untuk dirimu saat kapsul ini dibuka..." maxlength="5000" required></textarea>
+              </div>
+
+              <div class="field field-checkbox">
+                <label class="checkbox-label">
+                  <input id="capsule-is-public" type="checkbox">
+                  <span>Bagikan ke galeri inspirasi publik setelah segel dibuka</span>
+                </label>
+              </div>
+
+              <button id="capsule-submit-btn" type="submit" class="btn btn-primary btn-block">
+                Segel Kapsul Waktu
+              </button>
+            </form>
+          </article>
+
+          <!-- Vault Collection Panel -->
+          <article class="panel capsule-vault-panel">
+            <div class="vault-header-row">
+              <h3 class="panel-title">Koleksi Kapsul</h3>
+              <div id="capsule-filters" class="capsule-filter-chips" role="group" aria-label="Filter status kapsul">
+                <button type="button" class="filter-chip is-active" data-filter="all">Semua</button>
+                <button type="button" class="filter-chip" data-filter="ready">Siap Dibuka</button>
+                <button type="button" class="filter-chip" data-filter="locked">Tersegel</button>
+                <button type="button" class="filter-chip" data-filter="unsealed">Terbuka</button>
+                <button type="button" class="filter-chip" data-filter="public_feed">Galeri Publik</button>
+              </div>
+            </div>
+
+            <div id="capsules-grid" class="capsules-grid"></div>
+          </article>
+        </div>
+
+        <!-- Unseal Ceremony Modal Dialog -->
+        <dialog id="capsule-unseal-dialog" class="capsule-dialog">
+          <form id="capsule-unseal-form" method="dialog" class="dialog-content">
+            <div class="dialog-header">
+              <span id="dialog-wax-badge" class="wax-seal-badge ruby"></span>
+              <div>
+                <h3 id="dialog-capsule-title">Upacara Pembukaan Kapsul</h3>
+                <p id="dialog-capsule-meta" class="panel-sub">Disegel pada ...</p>
+              </div>
+            </div>
+
+            <div class="dialog-letter-preview">
+              <label class="dialog-label">Isi Surat Terbuka</label>
+              <div id="dialog-letter-content" class="parchment-letter"></div>
+            </div>
+
+            <div id="dialog-reflection-container" class="dialog-reflection-box">
+              <label for="dialog-reflection-input" class="dialog-label">Catatan Refleksi Saat Membuka (Opsional)</label>
+              <textarea id="dialog-reflection-input" rows="3" placeholder="Bagaimana perasaanmu sekarang? Apakah targetmu tercapai atau pandanganmu berubah?" maxlength="2000"></textarea>
+            </div>
+
+            <div id="dialog-companion-box" class="dialog-companion-box" hidden>
+              <div class="dialog-companion-header">
+                <img id="dialog-companion-avatar" class="avatar-mini" src="/assets/companion-sora.png" alt="">
+                <strong id="dialog-companion-name">Sora</strong>
+              </div>
+              <p id="dialog-companion-text"></p>
+            </div>
+
+            <div class="dialog-actions">
+              <button id="dialog-cancel-btn" type="button" class="btn btn-ghost">Tutup</button>
+              <button id="dialog-unseal-confirm-btn" type="button" class="btn btn-accent">Pecahkan Segel Lilin (+15 XP)</button>
+            </div>
+          </form>
+        </dialog>
       </section>
 
       <!-- VIEW 3: LIVE LOUNGE -->
