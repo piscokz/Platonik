@@ -124,6 +124,9 @@
           <button id="nav-memory" class="nav-link" type="button" data-view="memory">
             Memori <span id="nav-memory-count" class="nav-count">0</span>
           </button>
+          <button id="nav-capsule" class="nav-link" type="button" data-view="capsule">
+            Kapsul Waktu <span id="nav-capsule-count" class="nav-count">0</span>
+          </button>
           <button id="nav-lounge" class="nav-link" type="button" data-view="lounge">Live Lounge</button>
         </nav>
 
@@ -294,8 +297,186 @@
 
         <ul id="lounge-feed" class="lounge-feed"></ul>
       </section>
+
+      <!-- VIEW 4: CAPSULE VAULT -->
+      <section id="view-capsule" class="view-section" aria-label="Lemari Kapsul Waktu" hidden>
+        <div class="section-header">
+          <div>
+            <div class="capsule-title-badge">
+              <span class="wax-seal-icon" aria-hidden="true">🕯️</span>
+              <span class="capsule-pill">Server-Locked Vault</span>
+            </div>
+            <h2>Lemari Kapsul Waktu</h2>
+            <p class="panel-sub">Surat &amp; resolusi masa depan yang disegel aman di server. Isi surat dirahasiakan total dan tidak bisa diintip sebelum waktu buka tiba.</p>
+          </div>
+          <button id="open-create-capsule-btn" type="button" class="btn btn-accent">+ Segel Kapsul Baru</button>
+        </div>
+
+        <!-- Stats Bar -->
+        <div class="capsule-stats-bar">
+          <div class="capsule-stat-card">
+            <span class="capsule-stat-icon">📦</span>
+            <div>
+              <span class="capsule-stat-num" id="capsule-stat-total">0</span>
+              <span class="capsule-stat-label">Total Kapsul</span>
+            </div>
+          </div>
+          <div class="capsule-stat-card">
+            <span class="capsule-stat-icon">🔒</span>
+            <div>
+              <span class="capsule-stat-num" id="capsule-stat-sealed">0</span>
+              <span class="capsule-stat-label">Tersegel Aman</span>
+            </div>
+          </div>
+          <div class="capsule-stat-card">
+            <span class="capsule-stat-icon">⚡</span>
+            <div>
+              <span class="capsule-stat-num" id="capsule-stat-ready">0</span>
+              <span class="capsule-stat-label">Siap Dibuka</span>
+            </div>
+          </div>
+          <div class="capsule-stat-card">
+            <span class="capsule-stat-icon">🔓</span>
+            <div>
+              <span class="capsule-stat-num" id="capsule-stat-unsealed">0</span>
+              <span class="capsule-stat-label">Telah Terbuka</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Filter Bar -->
+        <div class="capsule-filter-bar">
+          <div class="filter-pills" role="tablist" aria-label="Filter status kapsul">
+            <button type="button" class="filter-pill is-active" data-filter="all">Semua Kapsul</button>
+            <button type="button" class="filter-pill" data-filter="sealed">🔒 Tersegel</button>
+            <button type="button" class="filter-pill" data-filter="unsealed">🔓 Terbuka</button>
+          </div>
+          <div class="capsule-time-indicator">
+            <span>Jam Server:</span>
+            <span id="capsule-server-clock" class="mono-stat">--:--:--</span>
+          </div>
+        </div>
+
+        <!-- Cards Grid -->
+        <div id="capsule-grid" class="capsule-grid" aria-live="polite"></div>
+      </section>
     </main>
   </div>
+
+  <!-- MODAL: BUAT KAPSUL WAKTU -->
+  <dialog id="dialog-create-capsule" class="platonik-dialog" aria-labelledby="dialog-create-title">
+    <div class="dialog-shell">
+      <header class="dialog-header">
+        <div class="dialog-header-info">
+          <span class="dialog-badge">Kapsul Waktu Baru</span>
+          <h2 id="dialog-create-title">Segel Surat Masa Depan</h2>
+        </div>
+        <button type="button" class="dialog-close-btn" data-close-dialog="dialog-create-capsule" aria-label="Tutup dialog">&times;</button>
+      </header>
+
+      <form id="create-capsule-form" class="dialog-form">
+        <div class="field">
+          <label for="capsule-title-input">Judul Kapsul</label>
+          <input id="capsule-title-input" type="text" placeholder="contoh: Resolusi Web Full-Stack 2027" maxlength="120" required>
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="capsule-category-select">Kategori</label>
+            <select id="capsule-category-select" required>
+              <option value="letter_to_self">✉️ Surat Masa Depan</option>
+              <option value="resolution">🎯 Resolusi &amp; Janji</option>
+              <option value="prediction">🔮 Prediksi Pribadi</option>
+              <option value="gratitude">🌱 Apresiasi &amp; Syukur</option>
+              <option value="secret_goal">🗝️ Target Rahasia</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="capsule-persona-select">Companion Penjaga</label>
+            <select id="capsule-persona-select" required>
+              <option value="sora">Sora (Teman Fokus Tenang)</option>
+              <option value="kai">Kai (Partner Diskusi Teknis)</option>
+              <option value="hana">Hana (Penyemangat Kreatif)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="capsule-content-input">Isi Surat / Pesan Rahasia</label>
+          <textarea id="capsule-content-input" rows="5" placeholder="Tuliskan kata-kata, harapan, atau target rahasia yang ingin kamu baca kembali di masa depan. Selama tersegel, server tidak akan mengekspos isi teks ini kepada siapapun." maxlength="5000" required></textarea>
+        </div>
+
+        <div class="field">
+          <label for="capsule-hint-input">Petunjuk / Teaser Publik (Opsional)</label>
+          <input id="capsule-hint-input" type="text" placeholder="Petunjuk singkat yang tetap terlihat di luar amplop (maks 180 karakter)" maxlength="180">
+        </div>
+
+        <div class="field">
+          <label>Durasi Penguncian</label>
+          <div class="capsule-preset-chips" role="group" aria-label="Preset durasi kapsul">
+            <button type="button" class="preset-chip is-active" data-preset="1m">⚡ 1 Menit (Demo Kilat)</button>
+            <button type="button" class="preset-chip" data-preset="24h">🌙 24 Jam</button>
+            <button type="button" class="preset-chip" data-preset="7d">📅 7 Hari</button>
+            <button type="button" class="preset-chip" data-preset="30d">🎯 30 Hari</button>
+            <button type="button" class="preset-chip" data-preset="custom">✨ Tanggal Kustom</button>
+          </div>
+          <input id="capsule-unlock-at-input" type="datetime-local" class="capsule-datetime-input" required>
+          <p class="field-hint">Jam server otoritatif memastikan surat tidak dapat dibuka sebelum tanggal &amp; jam ini.</p>
+        </div>
+
+        <div class="dialog-actions">
+          <button type="button" class="btn btn-ghost" data-close-dialog="dialog-create-capsule">Batal</button>
+          <button id="submit-create-capsule-btn" type="submit" class="btn btn-primary">🔒 Segel Kapsul di Server</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- MODAL: DETAIL / REFLEKSI KAPSUL WAKTU -->
+  <dialog id="dialog-capsule-detail" class="platonik-dialog platonik-dialog--wide" aria-labelledby="dialog-detail-title">
+    <div class="dialog-shell">
+      <header class="dialog-header">
+        <div class="dialog-header-info">
+          <span id="detail-capsule-badge" class="dialog-badge">Kapsul Waktu</span>
+          <h2 id="dialog-detail-title">Detail Kapsul</h2>
+        </div>
+        <button type="button" class="dialog-close-btn" data-close-dialog="dialog-capsule-detail" aria-label="Tutup dialog">&times;</button>
+      </header>
+
+      <div class="dialog-body">
+        <div class="capsule-detail-meta-row">
+          <span id="detail-category-tag" class="category-pill">Kategori</span>
+          <span id="detail-guardian-tag" class="guardian-pill">Dijaga oleh Sora</span>
+          <span id="detail-dates-info" class="meta-date">Disegel: --</span>
+        </div>
+
+        <div id="detail-letter-box" class="letter-paper">
+          <div class="letter-wax-stamp" aria-hidden="true">✉️</div>
+          <p id="detail-letter-content" class="letter-body"></p>
+        </div>
+
+        <!-- Reflection Section -->
+        <section class="reflection-section" aria-label="Diskusi Refleksi">
+          <h3>Refleksi Bersama Companion</h3>
+          <p class="reflection-sub">Bagaimana perasaan dan pandanganmu setelah membaca kembali kata-kata ini?</p>
+
+          <div id="detail-reflections-list" class="reflections-stream" aria-live="polite"></div>
+
+          <form id="add-reflection-form" class="reflection-form">
+            <label for="reflection-input" class="sr-only">Tulis refleksi hikmah</label>
+            <textarea id="reflection-input" rows="3" placeholder="Tuliskan refleksimu di sini..." maxlength="2000" required></textarea>
+            <div class="reflection-form-footer">
+              <label class="memory-checkbox-label">
+                <input id="save-to-memory-checkbox" type="checkbox" checked>
+                <span>Simpan hikmah ini ke Memori Jangka Panjang Companion</span>
+              </label>
+              <button id="send-reflection-btn" type="submit" class="btn btn-primary">Kirim Refleksi</button>
+            </div>
+          </form>
+        </section>
+      </div>
+    </div>
+  </dialog>
 
   <script type="module" src="/app.js"></script>
 </body>

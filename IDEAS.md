@@ -31,3 +31,34 @@ Dokumen ini mencatat daftar ide modul *full-stack* interaktif untuk platform **P
    - **Kategori**: Produktivitas · Otomasi Eksternal
    - **Deskripsi**: Endpoint webhook HTTP `POST` bertoken khusus agar pengguna bisa mengirim tautan artikel, catatan cepat, atau log kebiasaan dari bot Telegram/Discord langsung ke ruang Platonik mereka.
    - **Alasan tidak bisa di GitHub Pages**: GitHub Pages tidak dapat menerima request HTTP `POST`/webhook dari layanan luar maupun memverifikasi signature token secara privat.
+
+---
+
+## 2026-12-28
+
+1. **`[x] Dipilih & Dikerjakan (2026-12-28)` — Capsule Vault (Time-Locked Secret Letters & Future Reflection Engine)**
+   - **Kategori**: Produktivitas · Refleksi Diri · Keamanan Server-Side
+   - **Deskripsi**: Brankas surat dan target masa depan yang disegel secara kriptografis/otoritatif di sisi server. Pengguna dapat menitipkan resolusi, surat untuk diri masa depan, atau target rahasia kepada Companion (Sora/Kai/Hana). Isi surat di-redact total oleh server hingga timestamp `unlock_at` tercapai, sehingga tidak dapat diintip di client atau diakali dengan mengubah jam perangkat. Begitu terbuka, sistem memfasilitasi refleksi interaktif dan mengarsipkan hikmah ke memori jangka panjang Companion.
+   - **Alasan tidak bisa di GitHub Pages**: GitHub Pages mengekspos seluruh data dan aset ke client. Tanpa server yang mengontrol akses payload secara otoritatif berdasarkan waktu server, pengguna dapat mengintip isi payload di network tab/memory atau memanipulasi waktu lokal (`Date.now()`). Server juga bertindak sebagai penjaga segel, pelacak status otomatis, dan pencatat memori persisten.
+   - **Skema**: [2026-12-28-capsule-vault.md](docs/schemas/2026-12-28-capsule-vault.md)
+
+2. **`[ ] Backlog` — Platonik Soundscape Matrix & Binaural Sync Room**
+   - **Kategori**: Audio Generatif · Kolaborasi Real-Time
+   - **Deskripsi**: Studio ambient multi-track (Tokyo rain, hearth fireplace, midnight cafe, white noise) yang dapat dimix dan disinkronkan ke seluruh peserta sesi fokus secara live melalui event streaming SSE.
+   - **Alasan tidak bisa di GitHub Pages**: Memerlukan sinkronisasi state room multi-pengguna terpusat di server, kontrol volume master oleh host, dan penyimpanan preset audio persisten di database.
+
+3. **`[ ] Backlog` — Webhook Habit & Quick-Capture Inbox (Telegram/Discord Gateway)**
+   - **Kategori**: Otomasi Eksternal · Integrasi API
+   - **Deskripsi**: Gateway webhook aman dengan token API per-pengguna untuk menangkap catatan singkat, artikel web, atau checklist harian dari bot Telegram/Discord langsung ke feed Platonik dan memori Companion.
+   - **Alasan tidak bisa di GitHub Pages**: Hosting statis tidak memiliki server runtime untuk menerima HTTP `POST`/webhook pihak ketiga maupun menyimpan API key privat di database.
+
+4. **`[ ] Backlog` — Companion Quest Board & Dynamic Affinity Milestones**
+   - **Kategori**: Gamifikasi · AI Companion · Anti-Cheat
+   - **Deskripsi**: Papan misi berkala (harian & mingguan) yang dihitung secara dinamis oleh server dari metrik fokus pengguna, memberikan XP bond anti-curang, gelar personal, dan dialog eksklusif pada Companion.
+   - **Alasan tidak bisa di GitHub Pages**: Penghitungan XP, streak integrity, dan reset harian harus tervalidasi di backend agar tidak bisa dimanipulasi via DevTools/localStorage.
+
+5. **`[ ] Backlog` — Platonik Live Study Duel (Pomodoro 1-on-1 Arena)**
+   - **Kategori**: Real-Time Multiplayer · Produktivitas
+   - **Deskripsi**: Arena adu komitmen fokus 25 menit antar dua pengguna dengan sistem taruhan Spark point, pendeteksi kehadiran via heartbeat SSE, dan auto-forfeit jika salah satu meninggalkan sesi.
+   - **Alasan tidak bisa di GitHub Pages**: Membutuhkan state machine pencocokan pemain (matchmaking) di server, heartbeat connection tracking, serta transaksi database atomik untuk penyelesaian reward.
+
