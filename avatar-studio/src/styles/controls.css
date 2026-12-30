@@ -1,0 +1,268 @@
+/* Modern Web Guidance compliant native range sliders, switches, dialogs, and tabs */
+
+/* =========================================================
+   1. Native Range Sliders (separate WebKit & Firefox blocks)
+   ========================================================= */
+input[type="range"].studio-slider {
+  --slider-track-size: 5px;
+  --slider-thumb-size: 14px;
+  --slider-track-radius: 999px;
+  --slider-thumb-radius: 50%;
+  --slider-track-color: #d6cdc0;
+  --slider-fill-color: var(--maroon);
+  --slider-thumb-color: #faf7f2;
+  --slider-thumb-border: var(--maroon);
+  --slider-direction: to right;
+
+  --attr-min: attr(min type(<number>), 0);
+  --attr-max: attr(max type(<number>), 100);
+  --control-value: attr(value type(<number>), 50);
+  --slider-progress: calc(
+    progress(var(--control-value), var(--attr-min), var(--attr-max)) * 100%
+  );
+
+  appearance: none;
+  -webkit-appearance: none;
+  inline-size: 100%;
+  block-size: 24px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+@supports not (opacity: progress(1, 0, 100)) {
+  input[type="range"].studio-slider {
+    --slider-progress: calc(
+      (var(--control-value) - var(--attr-min)) /
+        max(0.0001, var(--attr-max) - var(--attr-min)) * 100%
+    );
+  }
+}
+
+input[type="range"].studio-slider:focus-visible {
+  outline: 2px solid var(--maroon);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+input[type="range"].studio-slider:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Dark theme slider variant */
+input[type="range"].studio-slider.on-dark {
+  --slider-track-color: #3a363e;
+  --slider-fill-color: var(--maroon-bright);
+  --slider-thumb-color: #f6f2eb;
+  --slider-thumb-border: var(--maroon-bright);
+}
+
+/* WebKit/Blink */
+input[type="range"].studio-slider::-webkit-slider-runnable-track {
+  block-size: var(--slider-track-size);
+  border: 0;
+  border-radius: var(--slider-track-radius);
+  background: linear-gradient(
+    var(--slider-direction),
+    var(--slider-fill-color) var(--slider-progress),
+    var(--slider-track-color) var(--slider-progress)
+  );
+}
+
+input[type="range"].studio-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  inline-size: var(--slider-thumb-size);
+  block-size: var(--slider-thumb-size);
+  margin-block-start: calc(
+    (var(--slider-track-size) - var(--slider-thumb-size)) / 2
+  );
+  border: 2px solid var(--slider-thumb-border);
+  border-radius: var(--slider-thumb-radius);
+  background: var(--slider-thumb-color);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+  transition: transform 0.12s ease;
+}
+
+input[type="range"].studio-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.12);
+}
+
+/* Firefox */
+input[type="range"].studio-slider::-moz-range-track {
+  block-size: var(--slider-track-size);
+  border: 0;
+  border-radius: var(--slider-track-radius);
+  background: var(--slider-track-color);
+}
+
+input[type="range"].studio-slider::-moz-range-progress {
+  block-size: var(--slider-track-size);
+  border-radius: var(--slider-track-radius);
+  background: var(--slider-fill-color);
+}
+
+input[type="range"].studio-slider::-moz-range-thumb {
+  inline-size: var(--slider-thumb-size);
+  block-size: var(--slider-thumb-size);
+  border: 2px solid var(--slider-thumb-border);
+  border-radius: var(--slider-thumb-radius);
+  background: var(--slider-thumb-color);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+
+/* =========================================================
+   2. Native Switch Control (<input type="checkbox" switch>)
+   ========================================================= */
+input[type="checkbox"][switch].studio-switch {
+  accent-color: var(--maroon);
+  margin: 0;
+  inline-size: 36px;
+  block-size: 20px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+input[type="checkbox"][switch].studio-switch:focus-visible {
+  outline: 2px solid var(--maroon);
+  outline-offset: 3px;
+  border-radius: 999px;
+}
+
+/* Fallback pill switch styling when native <input type="checkbox" switch> is
+   not supported (Chrome/Edge/Firefox). Avoids relying on input-switch-polyfill's
+   unbundled runtime CSS fetch in Vite builds while leaving Safari 17.4+ native. */
+.no-native-switch input[type="checkbox"][switch].studio-switch,
+input[type="checkbox"][switch].studio-switch.switch {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  display: inline-block;
+  inline-size: 36px;
+  block-size: 20px;
+  border-radius: 999px;
+  background: #cfc6b8;
+  border: 1.5px solid #bfb5a4;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+  vertical-align: middle;
+}
+
+.no-native-switch input[type="checkbox"][switch].studio-switch::before,
+input[type="checkbox"][switch].studio-switch.switch::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 2px;
+  inset-inline-start: 2px;
+  inline-size: 13px;
+  block-size: 13px;
+  border-radius: 50%;
+  background: #faf7f2;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
+  transition: transform 0.16s ease;
+}
+
+.no-native-switch input[type="checkbox"][switch].studio-switch:checked,
+input[type="checkbox"][switch].studio-switch.switch:checked {
+  background: var(--maroon);
+  border-color: var(--maroon);
+}
+
+.no-native-switch input[type="checkbox"][switch].studio-switch:checked::before,
+input[type="checkbox"][switch].studio-switch.switch:checked::before {
+  transform: translateX(16px);
+}
+
+/* =========================================================
+   3. Accessible Tabs (border underline via ::after)
+   ========================================================= */
+.studio-tablist {
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  background: var(--panel-card-muted);
+  border-radius: var(--radius-md);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.studio-tablist::-webkit-scrollbar {
+  display: none;
+}
+
+.studio-tab {
+  position: relative;
+  flex: 1 0 auto;
+  border: 0;
+  background: transparent;
+  color: var(--panel-muted);
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 7px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.14s ease, background-color 0.14s ease;
+}
+
+.studio-tab:hover {
+  color: var(--panel-ink);
+}
+
+.studio-tab[aria-selected="true"] {
+  background: var(--panel-card);
+  color: var(--panel-ink);
+  box-shadow: var(--shadow-sm);
+}
+
+.studio-tab[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 10px 0;
+  border-block-end: 2.5px solid var(--maroon);
+  border-radius: 2px;
+}
+
+.studio-tab:focus-visible {
+  outline: 2px solid var(--maroon);
+  outline-offset: -2px;
+}
+
+/* =========================================================
+   4. Native Modal Dialogs
+   ========================================================= */
+dialog.studio-dialog {
+  border: 1px solid var(--panel-border);
+  border-radius: var(--radius-lg);
+  background: var(--panel-card);
+  color: var(--panel-ink);
+  padding: 0;
+  width: min(640px, calc(100vw - 32px));
+  max-height: min(86vh, 760px);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+}
+
+dialog.studio-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+dialog.studio-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.studio-dialog::backdrop {
+  background: rgba(12, 10, 14, 0.68);
+  backdrop-filter: blur(4px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+dialog.studio-dialog.dark {
+  background: #1f1d22;
+  color: var(--sidebar-ink);
+  border-color: #322e37;
+}
