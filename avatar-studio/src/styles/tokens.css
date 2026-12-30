@@ -1,0 +1,112 @@
+:root {
+  /* Fonts */
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont,
+    "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco,
+    Consolas, monospace;
+
+  /* Dark Studio Shell (Sidebar & Stage) */
+  --sidebar-bg: #151416;
+  --sidebar-surface: #1e1c20;
+  --sidebar-surface-hover: #262328;
+  --sidebar-border: #28252b;
+  --sidebar-ink: #f4f1ed;
+  --sidebar-muted: #9e9793;
+
+  --stage-bg: #1c1b1d;
+  --stage-bg-radial: #272427;
+  --stage-pill-bg: rgba(24, 22, 26, 0.86);
+  --stage-pill-border: rgba(255, 255, 255, 0.1);
+
+  /* Warm Paper Cream Inspector */
+  --panel-bg: #f3efe7;
+  --panel-card: #faf7f2;
+  --panel-card-muted: #ebe5da;
+  --panel-border: #e1d9cb;
+  --panel-border-strong: #cec3b0;
+  --panel-ink: #231f20;
+  --panel-muted: #6f6863;
+
+  /* Brand Maroon Accent */
+  --maroon: #8e1e3f;
+  --maroon-hover: #781734;
+  --maroon-bright: #a8254d;
+  --maroon-soft: rgba(142, 30, 63, 0.12);
+  --maroon-track: #d9d0c2;
+
+  /* Status */
+  --ok: #266b48;
+  --ok-soft: #e2f1e8;
+  --warn: #9b5c0c;
+  --warn-soft: #f9ebd2;
+  --danger: #a12036;
+  --danger-soft: #f7e1e5;
+
+  /* Geometry */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-pill: 999px;
+
+  /* Shadows */
+  --shadow-sm: 0 1px 2px rgba(20, 16, 18, 0.06);
+  --shadow-md: 0 8px 24px rgba(10, 8, 12, 0.18);
+  --shadow-lg: 0 20px 56px rgba(10, 8, 12, 0.42);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: var(--font-sans);
+  background: var(--stage-bg);
+  color: var(--sidebar-ink);
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
+code,
+kbd,
+.mono {
+  font-family: var(--font-mono);
+}
+
+/* Custom Scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(111, 104, 99, 0.35);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(111, 104, 99, 0.55);
+}
+
+/* Accessible focus default */
+:focus-visible {
+  outline: 2px solid var(--maroon-bright);
+  outline-offset: 2px;
+}

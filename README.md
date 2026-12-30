@@ -68,3 +68,27 @@ Jika memakai **Cloud SQL Unix Socket**, tambahkan `--add-cloudsql-instances PROJ
 1. Hubungkan repositori GitHub `piscokz/Platonik` (branch `main`).
 2. Tambahkan plugin/layanan **PostgreSQL** lalu pastikan env `DATABASE_URL` terhubung ke service Platonik.
 3. Hosting akan otomatis mendeteksi `Dockerfile` (port `8080`) dan menjalankan health check di `GET /api/health`.
+
+## Avatar Studio (Static Web / GitHub Pages)
+
+Direktori `avatar-studio/` berisi aplikasi web **Platonik Avatar Studio** yang berjalan 100% *client-side* (tanpa server backend) menggunakan **`@ikijs/format`**, **`@ikijs/engine`**, **`@ikijs/editor`**, **`ag-psd`**, dan **`@mediapipe/tasks-vision`**.
+
+Fitur utama:
+- Live render & kontrol parameter avatar `.iki` berbasis WebGL2 (`Stella` & `Kuro` bawaan berlisensi MIT).
+- Validasi rig otomatis (skema `.iki`, tekstur, lipatan mesh, dan stabilitas fisika) serta ekspor `Unduh .iki`.
+- `Rig otomatis` langsung di browser dari file `.psd` (RGB 8-bit) atau kumpulan layer `.png`/`.webp` + tombol uji 1-klik **Coba Layer Sampel (5 PNG)**.
+- Face tracking webcam real-time dengan **MediaPipe FaceLandmarker** & filter **One-Euro**.
+- Penyimpanan karakter lokal di **IndexedDB**, Playground lip-sync mikrofon, dan latar Chroma Key (Green/Blue Screen).
+
+Menjalankan secara lokal:
+
+```bash
+cd avatar-studio
+npm install
+npm run dev      # Server dev Vite
+npm test         # Unit test Vitest
+npm run build    # Build statis ke avatar-studio/dist
+```
+
+Deploy ke GitHub Pages:
+Setelah branch ini di-merge ke `main`, buka **Settings → Pages → Build and deployment → Source: GitHub Actions**. Workflow `.github/workflows/deploy-avatar-studio.yml` akan otomatis membangun dan memublikasikan `avatar-studio/dist`. Kode full-stack Node.js di root (`src/`, `public/`, `test/`) tetap utuh dan tidak berubah.
